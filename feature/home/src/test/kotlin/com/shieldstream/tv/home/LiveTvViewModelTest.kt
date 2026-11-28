@@ -284,4 +284,22 @@ class LiveTvViewModelTest {
         assertEquals("Playlist removed", viewModel.notice.value)
         assertEquals(listOf("main"), (viewModel.uiState.value as LiveTvUiState.Content).sections.map { it.id })
     }
+
+    @Test
+    fun `closing the M3U editor without entering a URL dismisses the dialog cleanly`() = runTest {
+        val settings = fakeSettings("https://example.com/saved.m3u")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { loadMainSections(any()) } returns emptyList()
+            coEvery { loadThematicChannels(any()) } returns emptyList()
+            coEvery { loadCustomM3uSections(any()) } returns emptyList()
+        }
+        val viewModel = LiveTvViewModel(repository, RtveLivePlaybackResolver { 1_000L }, settings, texts)
+
+        viewModel.openM3uEditor()
+        assertEquals("https://example.com/saved.m3u", viewModel.m3uEditor.value?.initialUrl)
+
+        viewModel.closeM3uEditor()
+        assertNull(viewModel.m3uEditor.value)
+        assertEquals("https://example.com/saved.m3u", viewModel.customM3uUrl.value)
+    }
 }

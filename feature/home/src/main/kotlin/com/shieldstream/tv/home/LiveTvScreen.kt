@@ -63,6 +63,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -388,10 +390,15 @@ private fun M3uPlaylistDialog(
     val saveRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var fieldFocused by remember { mutableStateOf(false) }
+    val dismiss: () -> Unit = {
+        if (!editor.busy) {
+            keyboard?.hide()
+            onClose()
+        }
+    }
 
     LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { fieldRequester.requestFocus() }
+        fieldRequester.requestFocusWithRetry()
     }
     LaunchedEffect(editor.busy, editor.error) {
         if (!editor.busy && editor.error != null) {
@@ -400,18 +407,20 @@ private fun M3uPlaylistDialog(
         }
     }
 
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.78f))
-            .onBackKey(enabled = true) { onClose() },
+    Dialog(
+        onDismissRequest = dismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = !editor.busy,
+            dismissOnClickOutside = !editor.busy,
+        ),
     ) {
         Column(
             modifier = Modifier
                 .width(760.dp)
                 .background(AppColors.Surface, AppShapes.Panel)
                 .border(1.dp, Color.White.copy(alpha = 0.12f), AppShapes.Panel)
+                .onBackKey(enabled = !editor.busy, onBack = dismiss)
                 .padding(36.dp),
         ) {
             Text(
@@ -440,7 +449,7 @@ private fun M3uPlaylistDialog(
                 ),
                 keyboardActions = KeyboardActions(onDone = {
                     keyboard?.hide()
-                    onSave(input)
+                    if (input.isBlank()) dismiss() else onSave(input)
                 }),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -454,6 +463,11 @@ private fun M3uPlaylistDialog(
                             }
                             Key.DirectionDown -> {
                                 if (event.type == KeyEventType.KeyDown) runCatching { saveRequester.requestFocus() }
+                                true
+                            }
+                            Key.Back, Key.Escape -> {
+                                if (editor.busy) return@onPreviewKeyEvent true
+                                if (event.type == KeyEventType.KeyUp) dismiss()
                                 true
                             }
                             else -> false
@@ -499,20 +513,26 @@ private fun M3uPlaylistDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(
                     text = localizedStringResource(StringsR.string.live_tv_m3u_dialog_save),
-                    onClick = { onSave(input) },
+                    onClick = {
+                        keyboard?.hide()
+                        onSave(input)
+                    },
                     enabled = !editor.busy,
                     modifier = Modifier.focusRequester(saveRequester),
                 )
                 if (editor.hasSavedUrl) {
                     TvButton(
                         text = localizedStringResource(StringsR.string.live_tv_m3u_dialog_remove),
-                        onClick = onRemove,
+                        onClick = {
+                            keyboard?.hide()
+                            onRemove()
+                        },
                         enabled = !editor.busy,
                     )
                 }
                 TvButton(
                     text = localizedStringResource(StringsR.string.live_tv_m3u_dialog_cancel),
-                    onClick = onClose,
+                    onClick = dismiss,
                     enabled = !editor.busy,
                 )
             }

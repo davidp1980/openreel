@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.57] - 2026-11-28
+
+### Fixed
+
+- **Live TV M3U playlist dialog (`LiveTvScreen`):** render `M3uPlaylistDialog` in a modal `Dialog` that traps D-pad focus, handles `Back`/`Escape` and system back presses directly from both the URL field and dialog buttons, and closes cleanly when confirming IME Done with an empty field.
+
 ## [1.0.56] - 2026-11-28
 
 ### Fixed
