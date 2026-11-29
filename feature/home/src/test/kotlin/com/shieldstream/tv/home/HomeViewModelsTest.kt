@@ -614,13 +614,13 @@ class HomeViewModelsTest {
         viewModel.load(HomeFilter.ALL)
         advanceUntilIdle()
 
-        assertTrue(HomeViewModel.NEW_EPISODES_ROW_ID !in viewModel.rowIds())
+        assertTrue("new_episodes" !in viewModel.rowIds())
         coVerify(exactly = 0) { releases.status(any()) }
 
         viewModel.load(HomeFilter.TV)
         advanceUntilIdle()
 
-        val row = (viewModel.uiState.value as HomeUiState.Content).rows.single { it.id == HomeViewModel.NEW_EPISODES_ROW_ID }
+        val row = (viewModel.uiState.value as HomeUiState.Content).rows.single { it.id == "new_episodes" }
         assertEquals(RowStyle.NEW_EPISODES, row.style)
         assertEquals(listOf(show.id), row.items.map { it.id })
         assertEquals(episode, row.newEpisodes[show.key])
