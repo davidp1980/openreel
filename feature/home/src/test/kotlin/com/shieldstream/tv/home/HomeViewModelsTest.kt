@@ -595,6 +595,39 @@ class HomeViewModelsTest {
     }
 
     @Test
+    fun `new episodes row appears in TV tab but not in Home tab`() = runTest {
+        val show = item("show", MediaType.TV, "Show")
+        val episode = Episode(1, 2, "Second", "", null, 45, "2026-11-28")
+        val releases = mockk<EpisodeReleaseRepository>()
+        coEvery { releases.status(show.id) } returns ShowEpisodeStatus(show, availableEpisodes = listOf(episode))
+        val myList = mockk<MyListRepository> {
+            every { entries } returns MutableStateFlow(listOf(MyListEntry(MediaType.TV, show.id, addedAt = 100)))
+        }
+        val viewModel = homeViewModel(
+            catalog = catalog(show),
+            trakt = mockk(relaxed = true),
+            active = profileFlow(traktUser = null),
+            episodeReleases = releases,
+            myList = myList,
+        )
+
+        viewModel.load(HomeFilter.ALL)
+        advanceUntilIdle()
+
+        assertTrue(HomeViewModel.NEW_EPISODES_ROW_ID !in viewModel.rowIds())
+        coVerify(exactly = 0) { releases.status(any()) }
+
+        viewModel.load(HomeFilter.TV)
+        advanceUntilIdle()
+
+        val row = (viewModel.uiState.value as HomeUiState.Content).rows.single { it.id == HomeViewModel.NEW_EPISODES_ROW_ID }
+        assertEquals(RowStyle.NEW_EPISODES, row.style)
+        assertEquals(listOf(show.id), row.items.map { it.id })
+        assertEquals(episode, row.newEpisodes[show.key])
+        coVerify(exactly = 1) { releases.status(show.id) }
+    }
+
+    @Test
     fun `my list supports recent and title sorting filtering and completed hiding`() = runTest {
         val tv = item("tv", MediaType.TV, "Zulu")
         val movie = item("movie", MediaType.MOVIE, "Alpha")
@@ -920,13 +953,14 @@ class HomeViewModelsTest {
         active: MutableStateFlow<Profile>,
         progress: Map<String, WatchProgress> = emptyMap(),
         watchProgress: WatchProgressRepository? = null,
+        episodeReleases: EpisodeReleaseRepository = mockk(),
         episodeTracking: EpisodeTrackingRepository = tracking(),
         myList: MyListRepository? = null,
         rowItemLimit: MutableStateFlow<Int> = MutableStateFlow(SettingsRepository.DEFAULT_HOME_ROW_ITEM_LIMIT),
     ) = HomeViewModel(
         catalogRepository = catalog,
         watchProgress = watchProgress ?: mockk { every { this@mockk.progress } returns MutableStateFlow(progress) },
-        episodeReleases = mockk(),
+        episodeReleases = episodeReleases,
         tracking = episodeTracking,
         settings = homeSettings(rowItemLimit),
         myList = myList ?: mockk { every { entries } returns MutableStateFlow(emptyList()) },

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.59] - 2026-11-29
+
+### Changed
+
+- **New Episodes row placement (`HomeViewModel`):** remove the *New Episodes* row from the Home (`ALL`) tab while keeping it in the Series (`TV`) tab.
+
 ## [1.0.58] - 2026-11-29
 
 ### Added

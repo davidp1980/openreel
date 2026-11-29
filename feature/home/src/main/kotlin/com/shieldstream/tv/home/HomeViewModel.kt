@@ -195,13 +195,17 @@ class HomeViewModel @Inject constructor(
                 tracking.dismissedEpisodeKeys,
             ) { rowQuery, progress, list, followed, dismissed ->
                 NewEpisodeQuery(
-                    showIds = NewEpisodes.candidateIds(
-                        progress,
-                        list,
-                        rowQuery.filter,
-                        followed,
-                        maxItems = rowQuery.maxItems,
-                    ),
+                    showIds = if (rowQuery.filter == HomeFilter.TV) {
+                        NewEpisodes.candidateIds(
+                            progress,
+                            list,
+                            rowQuery.filter,
+                            followed,
+                            maxItems = rowQuery.maxItems,
+                        )
+                    } else {
+                        emptyList()
+                    },
                     watchedKeys = progress.filterValues { it.isWatched }.keys,
                     dismissedKeys = dismissed,
                     maxItems = rowQuery.maxItems,
