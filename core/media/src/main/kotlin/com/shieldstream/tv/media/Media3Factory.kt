@@ -32,6 +32,7 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import com.shieldstream.tv.media.av1.Dav1dVideoRenderer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import android.media.MediaCodecInfo.CodecProfileLevel as AndroidProfileLevel
@@ -42,7 +43,13 @@ class Media3Factory @Inject constructor(
     @ApplicationContext private val context: Context,
     okHttpClient: OkHttpClient,
 ) {
-    private val httpDataSourceFactory: OkHttpDataSource.Factory = OkHttpDataSource.Factory(okHttpClient)
+    private val streamHttpClient: OkHttpClient = okHttpClient.newBuilder()
+        .connectTimeout(STREAM_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(STREAM_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private val httpDataSourceFactory: OkHttpDataSource.Factory = OkHttpDataSource.Factory(streamHttpClient)
 
     val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpDataSourceFactory)
 
@@ -81,6 +88,7 @@ class Media3Factory @Inject constructor(
             .build()
 
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, LenientExtractorsFactory())
+            .setLoadErrorHandlingPolicy(StreamingLoadErrorHandlingPolicy())
             .setDrmSessionManagerProvider(
                 DefaultDrmSessionManagerProvider().apply {
                     setDrmHttpDataSourceFactory(httpDataSourceFactory)
@@ -93,6 +101,11 @@ class Media3Factory @Inject constructor(
             .setMediaSourceFactory(mediaSourceFactory)
             .build()
             .also { if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) it.addAnalyticsListener(EventLogger()) }
+    }
+
+    private companion object {
+        const val STREAM_CONNECT_TIMEOUT_SECONDS = 8L
+        const val STREAM_READ_TIMEOUT_SECONDS = 12L
     }
 }
 

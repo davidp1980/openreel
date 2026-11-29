@@ -177,6 +177,15 @@ fun PlayerScreen(
     }
 
     val playback = rememberPlaybackState(player)
+    var showBufferingIndicator by remember(player) { mutableStateOf(false) }
+    LaunchedEffect(player, playback.isBuffering) {
+        if (playback.isBuffering) {
+            delay(BUFFERING_INDICATOR_DELAY_MS)
+            showBufferingIndicator = true
+        } else {
+            showBufferingIndicator = false
+        }
+    }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactions by remember { mutableIntStateOf(0) }
     var seekFeedback by remember { mutableStateOf<String?>(null) }
@@ -674,6 +683,21 @@ fun PlayerScreen(
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                 )
             }
+            if (showBufferingIndicator && scrubMs == null && seekFeedback == null && !tracksOpen && !channelListOpen) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(64.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                ) {
+                    CircularProgressIndicator(
+                        color = AppColors.Accent,
+                        strokeWidth = 3.5.dp,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+            }
         }
 
         if (syncOpen && state == PlayerUiState.Playing) {
@@ -785,6 +809,7 @@ private const val SKIP_VISIBLE_MS = 10_000L
 private const val LIVE_EDGE_TOLERANCE_MS = 15_000L
 private const val CONTROLS_HIDE_MS = 4_000L
 private const val LIVE_ACTIONS_HIDE_MS = 5_000L
+private const val BUFFERING_INDICATOR_DELAY_MS = 400L
 
 @Composable
 private fun PlayerPill(text: String, icon: ImageVector, fill: Float?, modifier: Modifier = Modifier) {
@@ -815,6 +840,7 @@ private fun seekStepMs(repeatCount: Int): Long = when {
 @Stable
 private class PlaybackState {
     var isPlaying by mutableStateOf(false)
+    var isBuffering by mutableStateOf(false)
     var positionMs by mutableLongStateOf(0L)
     var durationMs by mutableLongStateOf(0L)
     var bufferedMs by mutableLongStateOf(0L)
@@ -832,9 +858,14 @@ private fun rememberPlaybackState(player: ExoPlayer?): PlaybackState {
                 state.isPlaying = isPlaying
             }
 
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                state.isBuffering = playbackState == Player.STATE_BUFFERING
+            }
+
         }
         player?.addListener(listener)
         state.isPlaying = player?.isPlaying == true
+        state.isBuffering = player?.playbackState == Player.STATE_BUFFERING
         onDispose { player?.removeListener(listener) }
     }
     LaunchedEffect(player) {

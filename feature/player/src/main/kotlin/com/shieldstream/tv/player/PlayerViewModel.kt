@@ -948,7 +948,7 @@ class PlayerViewModel @Inject constructor(
                         _uiState.value = PlayerUiState.Error(texts.get(StringsR.string.player_live_geo_blocked))
                         return
                     }
-                    if (playbackRetries < 1) {
+                    if (playbackRetries < MAX_PLAYBACK_RETRIES) {
                         playbackRetries++
                         player.prepare()
                         player.playWhenReady = !spanishOnly || sourceFailover.spanishChecked
@@ -1057,6 +1057,7 @@ class PlayerViewModel @Inject constructor(
         const val MIN_EPISODE_MS = 5 * 60_000L
         const val CATALOG_REFRESH_DELAY_MS = 30_000L
         const val ZAP_DEBOUNCE_MS = 300L
+        const val MAX_PLAYBACK_RETRIES = 2
         val CASTELLANO_TRACK_REGEX = Regex("""(?i)(\bcastellano\b|\beuropean\b|\bspain\b|\bespa[ñn]a\b|\biberia\b|\bes-es\b)""")
         val LATINO_TRACK_REGEX = Regex("""(?i)(\blatino\b|\blatin\b|\blatam\b|\bm[eé]xico\b|\bes-419\b|\bes-mx\b)""")
         val LATINO_LANG_CODES = setOf("es-419", "es-mx", "es-ar", "es-co", "es-cl", "es-pe", "es-ve", "es-us")

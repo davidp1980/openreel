@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.61] - 2026-11-29
+
+### Improved
+
+- **Playback buffering & stall recovery (`PlaybackPolicy`, `Media3Factory`, `StreamingLoadErrorHandlingPolicy`, `PlayerViewModel`):**
+  - Allocate 100% of the playback byte buffer budget to forward buffering (`backBufferMs = 0`), raise the constrained-device cap from `40 MiB` (`40 s`) to `56 MiB` (`50 s`), and cut post-rebuffer resume thresholds to `3 s` (`CONSTRAINED`) / `4 s` (`FULL`) and initial playback threshold to `2.5 s`.
+  - Add a dedicated streaming `OkHttpClient` (`8 s` connect timeout, `12 s` read timeout, `retryOnConnectionFailure = true`) and `StreamingLoadErrorHandlingPolicy` (5 transient retries with a `3 s` backoff cap, failing fast on permanent 4xx errors so source failover acts immediately).
+  - Increase player-level automatic recovery retries from 1 to 2 before failing playback.
+- **Discrete buffering indicator (`PlayerScreen`):** show a centered translucent loading spinner after `400 ms` in `Player.STATE_BUFFERING` so mid-playback rebuffering no longer looks like a frozen frame.
+
 ## [1.0.60] - 2026-11-29
 
 ### Changed

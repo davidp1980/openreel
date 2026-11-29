@@ -48,11 +48,11 @@ data class PlaybackPolicy(
         fun automatic(heapLimitBytes: Long): PlaybackPolicy = if (heapLimitBytes <= CONSTRAINED_HEAP_LIMIT_BYTES) {
             PlaybackPolicy(
                 minBufferSeconds = 30,
-                maxBufferSeconds = 40,
-                targetBufferBytes = 40 * MIB,
-                bufferForPlaybackMs = 3_000,
-                bufferForPlaybackAfterRebufferMs = 5_000,
-                backBufferMs = 5_000,
+                maxBufferSeconds = 50,
+                targetBufferBytes = 56 * MIB,
+                bufferForPlaybackMs = 2_500,
+                bufferForPlaybackAfterRebufferMs = 3_000,
+                backBufferMs = 0,
                 seekThumbnails = false,
                 memoryProfile = MemoryProfile.CONSTRAINED,
             )
@@ -61,9 +61,9 @@ data class PlaybackPolicy(
                 minBufferSeconds = 50,
                 maxBufferSeconds = 80,
                 targetBufferBytes = 112 * MIB,
-                bufferForPlaybackMs = 5_000,
-                bufferForPlaybackAfterRebufferMs = 10_000,
-                backBufferMs = 15_000,
+                bufferForPlaybackMs = 2_500,
+                bufferForPlaybackAfterRebufferMs = 4_000,
+                backBufferMs = 0,
                 seekThumbnails = true,
                 memoryProfile = MemoryProfile.FULL,
             )
@@ -76,9 +76,9 @@ data class PlaybackPolicy(
                 minBufferSeconds = minOf(if (lowMemory) 20 else 50, seconds),
                 maxBufferSeconds = seconds,
                 targetBufferBytes = (if (lowMemory) 64 else 112) * MIB,
-                bufferForPlaybackMs = if (lowMemory) 3_000 else 5_000,
-                bufferForPlaybackAfterRebufferMs = if (lowMemory) 5_000 else 10_000,
-                backBufferMs = if (lowMemory) 5_000 else 15_000,
+                bufferForPlaybackMs = 2_500,
+                bufferForPlaybackAfterRebufferMs = if (lowMemory) 3_000 else 4_000,
+                backBufferMs = 0,
                 seekThumbnails = seekThumbnails,
                 memoryProfile = if (lowMemory) MemoryProfile.CONSTRAINED else MemoryProfile.FULL,
             )

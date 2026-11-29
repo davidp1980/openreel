@@ -16,6 +16,9 @@ class PlaybackPolicyTest {
         assertEquals(50, policy.minBufferSeconds)
         assertEquals(80, policy.maxBufferSeconds)
         assertEquals(112 * MIB, policy.targetBufferBytes)
+        assertEquals(2_500, policy.bufferForPlaybackMs)
+        assertEquals(4_000, policy.bufferForPlaybackAfterRebufferMs)
+        assertEquals(0, policy.backBufferMs)
         assertTrue(policy.seekThumbnails)
     }
 
@@ -25,8 +28,11 @@ class PlaybackPolicyTest {
 
         assertEquals(MemoryProfile.CONSTRAINED, policy.memoryProfile)
         assertEquals(30, policy.minBufferSeconds)
-        assertEquals(40, policy.maxBufferSeconds)
-        assertEquals(40 * MIB, policy.targetBufferBytes)
+        assertEquals(50, policy.maxBufferSeconds)
+        assertEquals(56 * MIB, policy.targetBufferBytes)
+        assertEquals(2_500, policy.bufferForPlaybackMs)
+        assertEquals(3_000, policy.bufferForPlaybackAfterRebufferMs)
+        assertEquals(0, policy.backBufferMs)
         assertFalse(policy.seekThumbnails)
     }
 
@@ -36,6 +42,9 @@ class PlaybackPolicyTest {
 
         assertEquals(90, policy.maxBufferSeconds)
         assertEquals(112 * MIB, policy.targetBufferBytes)
+        assertEquals(2_500, policy.bufferForPlaybackMs)
+        assertEquals(4_000, policy.bufferForPlaybackAfterRebufferMs)
+        assertEquals(0, policy.backBufferMs)
         assertFalse(policy.seekThumbnails)
     }
 
@@ -46,8 +55,9 @@ class PlaybackPolicyTest {
         assertEquals(20, policy.minBufferSeconds)
         assertEquals(40, policy.maxBufferSeconds)
         assertEquals(64 * MIB, policy.targetBufferBytes)
-        assertEquals(3_000, policy.bufferForPlaybackMs)
-        assertEquals(5_000, policy.backBufferMs)
+        assertEquals(2_500, policy.bufferForPlaybackMs)
+        assertEquals(3_000, policy.bufferForPlaybackAfterRebufferMs)
+        assertEquals(0, policy.backBufferMs)
     }
 
     private companion object {
