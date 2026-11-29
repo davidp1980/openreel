@@ -1,5 +1,6 @@
 package com.shieldstream.tv.domain
 
+import com.shieldstream.tv.model.AudioCodec
 import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Quality
@@ -388,6 +389,134 @@ class PrioritizeSourcesUseCaseTest {
         assertEquals(listOf("seeded", "unknown", "zero"), result.map { it.id })
     }
 
+    @Test
+    fun `demotes larger TrueHD Atmos release below playable DD+ source when TrueHD is unsupported`() {
+        val trueHdAtmos = source(
+            id = "truehd-atmos",
+            quality = Quality.UHD_2160,
+            hdrType = HdrType.DOLBY_VISION,
+            sizeBytes = 60_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DOLBY_TRUEHD, AudioCodec.DOLBY_ATMOS),
+        )
+        val ddPlus = source(
+            id = "ddp",
+            quality = Quality.UHD_2160,
+            hdrType = HdrType.HDR10,
+            sizeBytes = 15_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DOLBY_DIGITAL_PLUS),
+        )
+        val deviceAudio = setOf(
+            AudioCodec.DOLBY_DIGITAL,
+            AudioCodec.DOLBY_DIGITAL_PLUS,
+            AudioCodec.DOLBY_ATMOS,
+            AudioCodec.AAC,
+        )
+
+        val result = prioritize(
+            listOf(trueHdAtmos, ddPlus),
+            supportedHdr = setOf(HdrType.SDR, HdrType.HDR10, HdrType.DOLBY_VISION),
+            supportedAudioCodecs = deviceAudio,
+        )
+
+        assertEquals(listOf("ddp", "truehd-atmos"), result.map { it.id })
+    }
+
+    @Test
+    fun `demotes DTS-HD MA when device only supports plain DTS or lacks DTS-HD`() {
+        val dtsHd = source(
+            id = "dts-hd",
+            quality = Quality.UHD_2160,
+            sizeBytes = 50_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DTS_HD, AudioCodec.DTS),
+        )
+        val ac3 = source(
+            id = "ac3",
+            quality = Quality.FHD_1080,
+            sizeBytes = 8_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DOLBY_DIGITAL),
+        )
+
+        val result = prioritize(
+            listOf(dtsHd, ac3),
+            supportedHdr = setOf(HdrType.SDR),
+            supportedAudioCodecs = setOf(AudioCodec.DTS, AudioCodec.DOLBY_DIGITAL, AudioCodec.AAC),
+        )
+
+        assertEquals(listOf("ac3", "dts-hd"), result.map { it.id })
+    }
+
+    @Test
+    fun `keeps releases that advertise at least one supported codec alongside an unsupported one`() {
+        val dualTrack = source(
+            id = "truehd-plus-ac3",
+            quality = Quality.UHD_2160,
+            sizeBytes = 40_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DOLBY_TRUEHD, AudioCodec.DOLBY_DIGITAL),
+        )
+        val dtsHdDual = source(
+            id = "dtshd-plus-ac3",
+            quality = Quality.UHD_2160,
+            sizeBytes = 35_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DTS_HD, AudioCodec.DTS, AudioCodec.DOLBY_DIGITAL),
+        )
+        val aac = source(
+            id = "aac",
+            quality = Quality.FHD_1080,
+            sizeBytes = 5_000_000_000L,
+            audioCodecs = setOf(AudioCodec.AAC),
+        )
+
+        val result = prioritize(
+            listOf(aac, dtsHdDual, dualTrack),
+            supportedHdr = setOf(HdrType.SDR),
+            supportedAudioCodecs = setOf(AudioCodec.DOLBY_DIGITAL, AudioCodec.AAC),
+        )
+
+        assertEquals(listOf("truehd-plus-ac3", "dtshd-plus-ac3", "aac"), result.map { it.id })
+    }
+
+    @Test
+    fun `does not demote releases with unknown audio codecs or when TrueHD is supported`() {
+        val unknownAudio = source(
+            id = "unknown",
+            quality = Quality.UHD_2160,
+            sizeBytes = 25_000_000_000L,
+            audioCodecs = emptySet(),
+        )
+        val trueHdAtmos = source(
+            id = "truehd-atmos",
+            quality = Quality.UHD_2160,
+            sizeBytes = 60_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DOLBY_TRUEHD, AudioCodec.DOLBY_ATMOS),
+        )
+        val aac = source(
+            id = "aac",
+            quality = Quality.FHD_1080,
+            sizeBytes = 5_000_000_000L,
+            audioCodecs = setOf(AudioCodec.AAC),
+        )
+
+        val withoutTrueHd = prioritize(
+            listOf(aac, unknownAudio),
+            supportedHdr = setOf(HdrType.SDR),
+            supportedAudioCodecs = setOf(AudioCodec.AAC),
+        )
+        val withTrueHd = prioritize(
+            listOf(aac, trueHdAtmos),
+            supportedHdr = setOf(HdrType.SDR),
+            supportedAudioCodecs = setOf(AudioCodec.AAC, AudioCodec.DOLBY_TRUEHD),
+        )
+        val emptyCapabilities = prioritize(
+            listOf(aac, trueHdAtmos),
+            supportedHdr = setOf(HdrType.SDR),
+            supportedAudioCodecs = emptySet(),
+        )
+
+        assertEquals(listOf("unknown", "aac"), withoutTrueHd.map { it.id })
+        assertEquals(listOf("truehd-atmos", "aac"), withTrueHd.map { it.id })
+        assertEquals(listOf("truehd-atmos", "aac"), emptyCapabilities.map { it.id })
+    }
+
     private fun source(
         id: String,
         title: String = id,
@@ -395,6 +524,7 @@ class PrioritizeSourcesUseCaseTest {
         hdrType: HdrType = HdrType.SDR,
         sizeBytes: Long = 1_000_000_000L,
         videoCodec: VideoCodec? = null,
+        audioCodecs: Set<AudioCodec> = emptySet(),
         softwareDecode: Boolean = false,
         seeders: Int? = 10,
         isCached: Boolean = true,
@@ -416,6 +546,7 @@ class PrioritizeSourcesUseCaseTest {
         directUrl = directUrl,
         resolveUrl = resolveUrl,
         videoCodec = videoCodec,
+        audioCodecs = audioCodecs,
         softwareDecode = softwareDecode,
     )
 }

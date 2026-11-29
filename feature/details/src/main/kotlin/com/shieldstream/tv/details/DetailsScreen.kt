@@ -141,6 +141,14 @@ internal fun detailsMoreVisible(pendingPlay: Boolean): Boolean = !pendingPlay
 
 internal fun detailsDiscoveryVisible(kidsProfile: Boolean): Boolean = !kidsProfile
 
+internal fun shouldRestorePlayFocus(
+    panelOpen: Boolean,
+    actionsOpen: Boolean,
+    episodeMenuOpen: Boolean,
+    reopenSources: Boolean,
+    skipPlayFocus: Boolean,
+): Boolean = !panelOpen && !actionsOpen && !episodeMenuOpen && !reopenSources && !skipPlayFocus
+
 /** Shows at most [max] language codes and summarises the rest, e.g. "EN/RU/IT +4". */
 internal fun compactLanguages(languages: List<String>, max: Int = 3): String {
     if (languages.size <= max) return languages.joinToString("/")
@@ -224,20 +232,13 @@ private fun DetailsContent(
 
     val playRequester = remember { FocusRequester() }
     var skipPlayFocus by remember { mutableStateOf(viewModel.consumeSimilarFocusRestore()) }
-    LaunchedEffect(Unit) {
-        if (skipPlayFocus) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { playRequester.requestFocus() }
-    }
-    LaunchedEffect(panelOpen, actionsOpen, episodeMenu) {
-        if (!panelOpen && !actionsOpen && episodeMenu == null) {
-            if (skipPlayFocus) {
-                withFrameNanos { }
-                skipPlayFocus = false
-            } else {
-                withFrameNanos { }
-                runCatching { playRequester.requestFocus() }
-            }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
+    LaunchedEffect(panelOpen, actionsOpen, episodeMenu, reopenSources, resumeTick) {
+        if (panelOpen || actionsOpen || episodeMenu != null) {
+            skipPlayFocus = false
+        } else if (shouldRestorePlayFocus(panelOpen, actionsOpen, episodeMenu != null, reopenSources, skipPlayFocus)) {
+            playRequester.requestFocusWithRetry()
         }
     }
 

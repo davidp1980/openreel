@@ -1,5 +1,6 @@
 package com.shieldstream.tv.domain
 
+import com.shieldstream.tv.model.AudioCodec
 import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.StreamSource
@@ -11,6 +12,7 @@ class PrioritizeSourcesUseCase {
         sources: List<StreamSource>,
         supportedHdr: Set<HdrType>,
         hardwareVideoCodecs: Set<VideoCodec> = emptySet(),
+        supportedAudioCodecs: Set<AudioCodec> = emptySet(),
         preferCached: Boolean = true,
         preferSpanish: Boolean = false,
         hdrPreference: HdrPreference = HdrPreference.AUTOMATIC,
@@ -27,7 +29,8 @@ class PrioritizeSourcesUseCase {
                 )
             }
             .sortedWith(
-                compareByDescending<StreamSource> { if (preferSpanish) it.spanishAudioScore else 0 }
+                compareByDescending<StreamSource> { hasSupportedAudio(it, supportedAudioCodecs) }
+                    .thenByDescending { if (preferSpanish) it.spanishAudioScore else 0 }
                     .thenByDescending { availabilityRank(it, preferCached) }
                     .thenBy { it.softwareDecode }
                     .thenByDescending { it.quality.rank }
@@ -35,6 +38,12 @@ class PrioritizeSourcesUseCase {
                     .thenByDescending { if (availabilityRank(it, preferCached) == 3) it.sizeBytes else (it.seeders ?: 0).toLong() }
                     .thenByDescending { if (availabilityRank(it, preferCached) == 3) (it.seeders ?: 0).toLong() else it.sizeBytes },
             )
+    }
+
+    private fun hasSupportedAudio(source: StreamSource, supported: Set<AudioCodec>): Boolean {
+        if (supported.isEmpty()) return true
+        val effective = AudioCodec.effectiveCodecs(source.audioCodecs)
+        return effective.isEmpty() || effective.any { it in supported }
     }
 
     private fun availabilityRank(source: StreamSource, preferCached: Boolean): Int = when {

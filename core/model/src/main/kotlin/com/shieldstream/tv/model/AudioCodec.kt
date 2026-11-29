@@ -25,5 +25,35 @@ enum class AudioCodec(val label: String, private vararg val patterns: Regex) {
         fun parse(text: String): Set<AudioCodec> = entries.filterTo(mutableSetOf()) { codec ->
             codec.patterns.any { it.containsMatchIn(text) }
         }
+
+        fun fromMimeType(mimeType: String): Set<AudioCodec> = when (mimeType.lowercase()) {
+            "audio/eac3-joc" -> setOf(DOLBY_ATMOS, DOLBY_DIGITAL_PLUS)
+            "audio/true-hd" -> setOf(DOLBY_TRUEHD, DOLBY_ATMOS)
+            "audio/eac3" -> setOf(DOLBY_DIGITAL_PLUS)
+            "audio/ac3" -> setOf(DOLBY_DIGITAL)
+            "audio/vnd.dts.uhd;profile=p2", "audio/vnd.dts.uhd" -> setOf(DTS_X)
+            "audio/vnd.dts.hd" -> setOf(DTS_HD)
+            "audio/vnd.dts.hd;profile=lbr" -> setOf(DTS_EXPRESS)
+            "audio/vnd.dts" -> setOf(DTS)
+            "audio/mp4a-latm" -> setOf(AAC)
+            "audio/opus" -> setOf(OPUS)
+            "audio/flac" -> setOf(FLAC)
+            "audio/mpeg" -> setOf(MP3)
+            "audio/raw" -> setOf(PCM)
+            else -> emptySet()
+        }
+
+        /** Drops broad family/marketing tags (`DOLBY_ATMOS`, `DTS`) when a specific underlying codec is present. */
+        fun effectiveCodecs(codecs: Set<AudioCodec>): Set<AudioCodec> {
+            if (codecs.isEmpty()) return emptySet()
+            val effective = codecs.toMutableSet()
+            if (DOLBY_ATMOS in effective && effective.size > 1) {
+                effective.remove(DOLBY_ATMOS)
+            }
+            if (DTS in effective && (DTS_HD in effective || DTS_X in effective || DTS_EXPRESS in effective)) {
+                effective.remove(DTS)
+            }
+            return effective
+        }
     }
 }

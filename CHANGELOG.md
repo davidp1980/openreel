@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.58] - 2026-11-29
+
+### Added
+
+- **Device audio codec detection & source ranking (`DeviceCapabilityDetector`, `PrioritizeSourcesUseCase`, `AudioCodec`):** detect supported audio decoders and HDMI passthrough formats via `MediaCodecList` and `AudioCapabilities`, and demote releases whose advertised audio codecs (such as TrueHD or DTS-HD MA without fallback tracks) are unsupported on the current device.
+- **Unsupported audio failover (`SourceFailoverController`, `PlayerViewModel`):** automatically switch to the next queued source when a file opens with no supported audio tracks, show a notice if no fallback remains, and require at least one supported audio track before *Spanish-only* `acceptUntagged` accepts a source by release title.
+- **Unsupported audio tracks in Tracks panel (`PlayerTracks`):** display unsupported audio tracks labeled as unsupported (`no compatible`) and disabled instead of hiding them behind "No audio tracks", while placing initial focus on a valid selectable track.
+
+### Fixed
+
+- **Details return focus (`DetailsScreen`):** re-request focus on the primary Play/Resume button with retry on `ON_RESUME` after exiting playback so movie Details screens do not drop focus onto the cast row.
+
 ## [1.0.57] - 2026-11-28
 
 ### Fixed

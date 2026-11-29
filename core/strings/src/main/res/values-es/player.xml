@@ -107,4 +107,7 @@
     <string name="player_video_fit_stretch">Estirar</string>
     <string name="player_switched_source">Cambiado a %1$s</string>
     <string name="player_castellano">Castellano</string>
+    <string name="player_audio_unsupported">no compatible</string>
+    <string name="player_no_supported_audio_trying_another_source">Sin audio compatible: probando otra fuente</string>
+    <string name="player_this_source_has_no_supported_audio">Esta fuente no tiene pistas de audio compatibles</string>
 </resources>

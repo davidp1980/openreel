@@ -41,7 +41,10 @@ internal class SourceFailoverController(
         private set
     var spanishChecked = false
         private set
+    var audioChecked = false
+        private set
     private var spanishSkips = 0
+    private var unsupportedAudioSkips = 0
     private var spanishFallback: Int? = null
     private var lastQueueError = ""
     private var allNotCached = true
@@ -65,6 +68,7 @@ internal class SourceFailoverController(
                     everPlayed = false
                     slateChecked = false
                     spanishChecked = false
+                    audioChecked = false
                     emit(SourceResolutionEvent.Ready(result.url, index, source))
                     return@flow
                 }
@@ -98,6 +102,34 @@ internal class SourceFailoverController(
         )
     }
 
+    fun checkPlayableAudio(playbackState: Int, tracks: Tracks): SourceFailoverAction {
+        if (audioChecked || playbackState != Player.STATE_READY) return SourceFailoverAction.Ignored
+        val hasAudioGroups = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }
+        val hasVideoGroups = tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
+        if (!hasAudioGroups && !hasVideoGroups) return SourceFailoverAction.Ignored
+        audioChecked = true
+        val hasSupportedAudio = tracks.groups.any { group ->
+            group.type == C.TRACK_TYPE_AUDIO && (0 until group.length).any { group.isTrackSupported(it) }
+        }
+        if (hasSupportedAudio) return SourceFailoverAction.Ignored
+        val source = queue.getOrNull(queueIndex) ?: return SourceFailoverAction.Ignored
+        Log.i("PlayerVM", "Sin pistas de audio compatibles: ${source.title.take(80)}")
+        val next = if (spanishOnly) {
+            (queueIndex + 1 until queue.size).firstOrNull { queue[it].spanishAudioScore > 0 }
+        } else {
+            (queueIndex + 1).takeIf { it < queue.size }
+        }
+        if (next != null && unsupportedAudioSkips < MAX_UNSUPPORTED_AUDIO_SKIPS) {
+            unsupportedAudioSkips++
+            return SourceFailoverAction.SwitchSource(
+                next,
+                texts.get(StringsR.string.player_no_supported_audio_trying_another_source),
+            )
+        }
+        if (spanishOnly) return SourceFailoverAction.Ignored
+        return SourceFailoverAction.Notice(texts.get(StringsR.string.player_this_source_has_no_supported_audio))
+    }
+
     fun checkSpanishAudio(playbackState: Int, tracks: Tracks): SourceFailoverAction {
         if (spanishChecked || !spanishOnly) return SourceFailoverAction.Ignored
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
@@ -106,7 +138,7 @@ internal class SourceFailoverController(
         spanishChecked = true
         val source = queue.getOrNull(queueIndex) ?: return SourceFailoverAction.Ignored
         val known = audio.filterNotNull().filter { it != "und" && it != "mul" }
-        val acceptUntagged = known.isEmpty() && source.spanishAudioScore >= 3
+        val acceptUntagged = audio.isNotEmpty() && known.isEmpty() && source.spanishAudioScore >= 3
         if (known.any { it == "es" || it.startsWith("es-") || it == "spa" } || acceptUntagged) {
             return SourceFailoverAction.AudioAccepted
         }
@@ -150,10 +182,12 @@ internal class SourceFailoverController(
 
     fun onPlayerCreated() {
         spanishChecked = false
+        audioChecked = false
     }
 
     private companion object {
         const val MAX_SPANISH_SKIPS = 3
+        const val MAX_UNSUPPORTED_AUDIO_SKIPS = 3
         const val SLATE_MAX_MS = 4 * 60_000L
         const val SLATE_MIN_BYTES = 150_000_000L
     }

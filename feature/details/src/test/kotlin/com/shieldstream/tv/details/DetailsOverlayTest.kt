@@ -97,6 +97,64 @@ class DetailsOverlayTest {
         assertFalse(episodeMenuTogglesToWatched(content, second))
     }
 
+    @Test
+    fun `play focus is restored only when overlays, source reopen, and similar-row restore are inactive`() {
+        assertTrue(
+            shouldRestorePlayFocus(
+                panelOpen = false,
+                actionsOpen = false,
+                episodeMenuOpen = false,
+                reopenSources = false,
+                skipPlayFocus = false,
+            ),
+        )
+        assertFalse(
+            shouldRestorePlayFocus(
+                panelOpen = true,
+                actionsOpen = false,
+                episodeMenuOpen = false,
+                reopenSources = false,
+                skipPlayFocus = false,
+            ),
+        )
+        assertFalse(
+            shouldRestorePlayFocus(
+                panelOpen = false,
+                actionsOpen = true,
+                episodeMenuOpen = false,
+                reopenSources = false,
+                skipPlayFocus = false,
+            ),
+        )
+        assertFalse(
+            shouldRestorePlayFocus(
+                panelOpen = false,
+                actionsOpen = false,
+                episodeMenuOpen = true,
+                reopenSources = false,
+                skipPlayFocus = false,
+            ),
+        )
+        assertFalse(
+            shouldRestorePlayFocus(
+                panelOpen = false,
+                actionsOpen = false,
+                episodeMenuOpen = false,
+                reopenSources = true,
+                skipPlayFocus = false,
+            ),
+        )
+        assertFalse(
+            shouldRestorePlayFocus(
+                panelOpen = false,
+                actionsOpen = false,
+                episodeMenuOpen = false,
+                reopenSources = false,
+                skipPlayFocus = true,
+            ),
+        )
+    }
+
     private fun seriesContent(
         selectedEpisode: Episode?,
         watchedEpisodes: Set<Pair<Int, Int>> = emptySet(),

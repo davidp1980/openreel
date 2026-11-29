@@ -65,11 +65,12 @@ import java.util.Locale
 
 private val UiLocale: Locale get() = Lang.locale
 
-private data class TrackOption(
+internal data class TrackOption(
     val key: String,
     val title: String,
     val detail: String,
     val selected: Boolean,
+    val enabled: Boolean = true,
     val onSelect: () -> Unit,
 )
 
@@ -221,7 +222,8 @@ private fun TracksView(
         withFrameNanos { }
         runCatching { initialFocus.requestFocus() }
     }
-    val audioFocusIndex = audio.indexOfFirst { it.selected }.coerceAtLeast(0)
+    val audioFocusIndex = initialAudioFocusIndex(audio)
+    val focusAudio = audioFocusIndex >= 0
 
     Row(
         Modifier
@@ -234,8 +236,8 @@ private fun TracksView(
             options = audio,
             emptyText = localizedStringResource(StringsR.string.player_no_audio_tracks),
             onClick = { it.onSelect() },
-            focusIndex = audioFocusIndex,
-            focusRequester = initialFocus,
+            focusIndex = if (focusAudio) audioFocusIndex else -1,
+            focusRequester = if (focusAudio) initialFocus else null,
             modifier = Modifier.weight(1f),
         )
         OptionColumn(
@@ -243,8 +245,8 @@ private fun TracksView(
             options = text,
             emptyText = "",
             onClick = { it.onSelect() },
-            focusIndex = -1,
-            focusRequester = null,
+            focusIndex = if (focusAudio) -1 else 0,
+            focusRequester = if (focusAudio) null else initialFocus,
             modifier = Modifier.weight(1f),
         )
         if (playback.isNotEmpty()) {
@@ -418,14 +420,23 @@ private fun OptionColumn(
 @Composable
 private fun OptionRow(option: TrackOption, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
-    val fg = if (focused) Color.Black else Color.White
+    val fg = when {
+        focused -> Color.Black
+        !option.enabled -> Color.White.copy(alpha = 0.45f)
+        else -> Color.White
+    }
+    val subColor = when {
+        focused -> Color.Black.copy(alpha = 0.65f)
+        !option.enabled -> Color.White.copy(alpha = 0.35f)
+        else -> Color.White.copy(alpha = 0.55f)
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             .clip(AppShapes.Control)
             .background(if (focused) Color.White else Color.Transparent)
-            .tvClickable(onClick = onClick)
+            .tvClickable(enabled = option.enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -448,7 +459,7 @@ private fun OptionRow(option: TrackOption, onClick: () -> Unit, modifier: Modifi
             if (option.detail.isNotBlank()) {
                 Text(
                     text = option.detail,
-                    color = if (focused) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.55f),
+                    color = subColor,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -480,8 +491,12 @@ private fun hasEmbeddedSubtitle(tracks: Tracks, language: String): Boolean =
             (0 until group.length).any { group.getTrackFormat(it).language?.startsWith(language) == true }
     }
 
+internal fun initialAudioFocusIndex(options: List<TrackOption>): Int =
+    options.indexOfFirst { it.selected && it.enabled }.takeIf { it >= 0 }
+        ?: options.indexOfFirst { it.enabled }
+
 @OptIn(UnstableApi::class)
-private fun audioOptions(
+internal fun audioOptions(
     tracks: Tracks,
     player: Player,
     texts: Texts,
@@ -490,7 +505,7 @@ private fun audioOptions(
     tracks.groups.forEachIndexed { groupIndex, group ->
         if (group.type != C.TRACK_TYPE_AUDIO) return@forEachIndexed
         for (i in 0 until group.length) {
-            if (!group.isTrackSupported(i)) continue
+            val supported = group.isTrackSupported(i)
             val f = group.getTrackFormat(i)
             val language = languageName(f.language, texts)
             add(
@@ -500,13 +515,19 @@ private fun audioOptions(
                     detail = listOfNotNull(
                         f.label?.takeIf { it != language },
                         audioTech(f, texts),
+                        if (!supported) texts.get(StringsR.string.player_audio_unsupported) else null,
                     ).distinct().joinToString(" · "),
-                    selected = group.isTrackSelected(i),
-                    onSelect = {
-                        onAudioSelected(f.language)
-                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
-                            .build()
+                    selected = supported && group.isTrackSelected(i),
+                    enabled = supported,
+                    onSelect = if (supported) {
+                        {
+                            onAudioSelected(f.language)
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                                .build()
+                        }
+                    } else {
+                        {}
                     },
                 ),
             )
@@ -589,12 +610,14 @@ private fun languageName(code: String?, texts: Texts): String? {
     return name.replaceFirstChar { it.titlecase(UiLocale) }
 }
 
+@OptIn(UnstableApi::class)
 private fun audioTech(f: Format, texts: Texts): String? {
     val codec = when (f.sampleMimeType) {
         MimeTypes.AUDIO_TRUEHD -> "Dolby TrueHD"
         MimeTypes.AUDIO_E_AC3_JOC -> "Dolby Digital+ Atmos"
         MimeTypes.AUDIO_E_AC3 -> "Dolby Digital+"
         MimeTypes.AUDIO_AC3 -> "Dolby Digital"
+        MimeTypes.AUDIO_DTS_X -> "DTS:X"
         MimeTypes.AUDIO_DTS_HD -> "DTS-HD"
         MimeTypes.AUDIO_DTS_EXPRESS -> "DTS Express"
         MimeTypes.AUDIO_DTS -> "DTS"
@@ -602,6 +625,7 @@ private fun audioTech(f: Format, texts: Texts): String? {
         MimeTypes.AUDIO_OPUS -> "Opus"
         MimeTypes.AUDIO_FLAC -> "FLAC"
         MimeTypes.AUDIO_MPEG -> "MP3"
+        MimeTypes.AUDIO_RAW -> "PCM"
         else -> null
     }
     val channels = when (f.channelCount) {

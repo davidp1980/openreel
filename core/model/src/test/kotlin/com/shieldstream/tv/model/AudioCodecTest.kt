@@ -40,4 +40,48 @@ class AudioCodecTest {
         )
         assertTrue(AudioCodec.parse("Movie 1080p HEVC").isEmpty())
     }
+
+    @Test
+    fun `maps audio MIME types to AudioCodec sets`() {
+        assertEquals(setOf(AudioCodec.DOLBY_ATMOS, AudioCodec.DOLBY_DIGITAL_PLUS), AudioCodec.fromMimeType("audio/eac3-joc"))
+        assertEquals(setOf(AudioCodec.DOLBY_TRUEHD, AudioCodec.DOLBY_ATMOS), AudioCodec.fromMimeType("audio/true-hd"))
+        assertEquals(setOf(AudioCodec.DOLBY_DIGITAL_PLUS), AudioCodec.fromMimeType("audio/eac3"))
+        assertEquals(setOf(AudioCodec.DOLBY_DIGITAL), AudioCodec.fromMimeType("audio/ac3"))
+        assertEquals(setOf(AudioCodec.DTS_X), AudioCodec.fromMimeType("audio/vnd.dts.uhd;profile=p2"))
+        assertEquals(setOf(AudioCodec.DTS_X), AudioCodec.fromMimeType("audio/vnd.dts.uhd"))
+        assertEquals(setOf(AudioCodec.DTS_HD), AudioCodec.fromMimeType("audio/vnd.dts.hd"))
+        assertEquals(setOf(AudioCodec.DTS_EXPRESS), AudioCodec.fromMimeType("audio/vnd.dts.hd;profile=lbr"))
+        assertEquals(setOf(AudioCodec.DTS), AudioCodec.fromMimeType("audio/vnd.dts"))
+        assertEquals(setOf(AudioCodec.AAC), AudioCodec.fromMimeType("audio/mp4a-latm"))
+        assertEquals(setOf(AudioCodec.OPUS), AudioCodec.fromMimeType("audio/opus"))
+        assertEquals(setOf(AudioCodec.FLAC), AudioCodec.fromMimeType("audio/flac"))
+        assertEquals(setOf(AudioCodec.MP3), AudioCodec.fromMimeType("audio/mpeg"))
+        assertEquals(setOf(AudioCodec.PCM), AudioCodec.fromMimeType("audio/raw"))
+        assertTrue(AudioCodec.fromMimeType("audio/unknown").isEmpty())
+    }
+
+    @Test
+    fun `effectiveCodecs removes broad tags when specific underlying codecs are present`() {
+        assertEquals(
+            setOf(AudioCodec.DOLBY_TRUEHD),
+            AudioCodec.effectiveCodecs(setOf(AudioCodec.DOLBY_TRUEHD, AudioCodec.DOLBY_ATMOS)),
+        )
+        assertEquals(
+            setOf(AudioCodec.DOLBY_DIGITAL_PLUS),
+            AudioCodec.effectiveCodecs(setOf(AudioCodec.DOLBY_DIGITAL_PLUS, AudioCodec.DOLBY_ATMOS)),
+        )
+        assertEquals(
+            setOf(AudioCodec.DOLBY_ATMOS),
+            AudioCodec.effectiveCodecs(setOf(AudioCodec.DOLBY_ATMOS)),
+        )
+        assertEquals(
+            setOf(AudioCodec.DTS_HD),
+            AudioCodec.effectiveCodecs(setOf(AudioCodec.DTS_HD, AudioCodec.DTS)),
+        )
+        assertEquals(
+            setOf(AudioCodec.DTS_HD, AudioCodec.DOLBY_DIGITAL),
+            AudioCodec.effectiveCodecs(setOf(AudioCodec.DTS_HD, AudioCodec.DTS, AudioCodec.DOLBY_DIGITAL)),
+        )
+        assertTrue(AudioCodec.effectiveCodecs(emptySet()).isEmpty())
+    }
 }

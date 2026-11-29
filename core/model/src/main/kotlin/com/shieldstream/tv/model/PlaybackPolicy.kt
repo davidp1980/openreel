@@ -28,6 +28,7 @@ data class DeviceCapabilities(
     val heapLimitBytes: Long,
     val hardwareVideoCodecs: Set<VideoCodec>,
     val supportedHdr: Set<HdrType>,
+    val supportedAudioCodecs: Set<AudioCodec> = emptySet(),
 )
 
 data class PlaybackPolicy(

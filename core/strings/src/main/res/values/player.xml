@@ -107,4 +107,7 @@
     <string name="player_video_fit_stretch">Stretch</string>
     <string name="player_switched_source">Switched to %1$s</string>
     <string name="player_castellano">Spanish</string>
+    <string name="player_audio_unsupported">unsupported</string>
+    <string name="player_no_supported_audio_trying_another_source">No supported audio: trying another source</string>
+    <string name="player_this_source_has_no_supported_audio">This source has no supported audio tracks</string>
 </resources>

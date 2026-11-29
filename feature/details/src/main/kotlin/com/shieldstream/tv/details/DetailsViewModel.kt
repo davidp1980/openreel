@@ -626,6 +626,7 @@ class DetailsViewModel @Inject constructor(
                         enriched,
                         capabilities.supportedHdr,
                         hardwareVideoCodecs = hardwareCodecs,
+                        supportedAudioCodecs = capabilities.supportedAudioCodecs,
                         preferSpanish = spanishFirst,
                         hdrPreference = hdrPreference,
                     )

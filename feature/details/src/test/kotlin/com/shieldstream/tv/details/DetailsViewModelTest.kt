@@ -560,6 +560,40 @@ class DetailsViewModelTest {
         assertEquals(false, viewModel.reopenSources.value)
     }
 
+    @Test
+    fun `loadSources passes supported audio codecs so incompatible TrueHD ranks below DD+`() = runTest {
+        val item = ageMovie()
+        val trueHd = source(Episode(1, 1, "", "", null, null)).copy(
+            id = "truehd",
+            infoHash = "truehd",
+            title = "Movie 2160p TrueHD Atmos",
+            quality = Quality.UHD_2160,
+            sizeBytes = 60_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DOLBY_TRUEHD, AudioCodec.DOLBY_ATMOS),
+        )
+        val ddPlus = source(Episode(1, 1, "", "", null, null)).copy(
+            id = "ddp",
+            infoHash = "ddp",
+            title = "Movie 2160p DDP",
+            quality = Quality.UHD_2160,
+            sizeBytes = 12_000_000_000L,
+            audioCodecs = setOf(AudioCodec.DOLBY_DIGITAL_PLUS),
+        )
+        val catalog = mockk<CatalogRepository>()
+        coEvery { catalog.getDetails(item) } returns CatalogDetails(item = item)
+        every { catalog.getStreams(item, null) } returns flowOf(StreamResults(sources = listOf(trueHd, ddPlus)))
+        val holder = SelectedContentHolder().apply { selectItem(item) }
+        val viewModel = viewModel(
+            catalog = catalog,
+            holder = holder,
+            supportedAudioCodecs = setOf(AudioCodec.DOLBY_DIGITAL_PLUS, AudioCodec.DOLBY_ATMOS, AudioCodec.AAC),
+        )
+        testScheduler.advanceUntilIdle()
+
+        val ready = (viewModel.uiState.value as DetailsUiState.Content).sources as SourcesState.Ready
+        assertEquals(listOf("ddp", "truehd"), ready.sources.map { it.id })
+    }
+
     private fun ageMovie() = CatalogItem(
         id = "77",
         imdbId = "tt77",
@@ -580,6 +614,7 @@ class DetailsViewModelTest {
         trakt: TraktRepository = mockk(relaxed = true),
         profile: Profile = Profile(id = "test", name = "Test", avatar = 0),
         switchFromPickedSource: Boolean = true,
+        supportedAudioCodecs: Set<AudioCodec> = emptySet(),
     ): DetailsViewModel =
         DetailsViewModel(
             catalogRepository = catalog,
@@ -591,6 +626,7 @@ class DetailsViewModelTest {
                     heapLimitBytes = 512L * 1024 * 1024,
                     hardwareVideoCodecs = emptySet(),
                     supportedHdr = emptySet(),
+                    supportedAudioCodecs = supportedAudioCodecs,
                 )
             },
             holder = holder,

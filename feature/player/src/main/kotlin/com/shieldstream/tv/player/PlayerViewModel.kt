@@ -614,6 +614,25 @@ class PlayerViewModel @Inject constructor(
             .build()
     }
 
+    private fun checkPlayableAudio(player: ExoPlayer, tracks: Tracks): Boolean =
+        when (val action = sourceFailover.checkPlayableAudio(player.playbackState, tracks)) {
+            SourceFailoverAction.Ignored, SourceFailoverAction.AudioAccepted -> false
+            is SourceFailoverAction.Notice -> {
+                _notice.value = action.message
+                false
+            }
+            is SourceFailoverAction.FatalError -> {
+                player.stop()
+                resolvedUrl = null
+                sourceFailed(action.message)
+                true
+            }
+            is SourceFailoverAction.SwitchSource -> {
+                switchSource(player, action)
+                true
+            }
+        }
+
     private fun checkSpanishAudio(player: ExoPlayer, tracks: Tracks) {
         when (val action = sourceFailover.checkSpanishAudio(player.playbackState, tracks)) {
             SourceFailoverAction.Ignored -> Unit
@@ -893,6 +912,7 @@ class PlayerViewModel @Inject constructor(
                         applyRememberedAudio(player, player.currentTracks)
                         preferCastellanoTrack(player, player.currentTracks)
                         subtitleCoordinator.onPlayerReady(player, player.currentTracks)
+                        if (!isLive && checkPlayableAudio(player, player.currentTracks)) return
                         checkSpanishAudio(player, player.currentTracks)
                         if (!isLive && checkErrorSlate(player)) return
                     }
@@ -957,6 +977,7 @@ class PlayerViewModel @Inject constructor(
                     if (!isActivePlayer()) return
                     subtitleCoordinator.onTracksChanged(player, tracks)
                     applyRememberedAudio(player, tracks)
+                    if (!isLive && checkPlayableAudio(player, tracks)) return
                     checkSpanishAudio(player, tracks)
                 }
 

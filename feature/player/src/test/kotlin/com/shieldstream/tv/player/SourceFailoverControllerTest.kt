@@ -129,6 +129,91 @@ class SourceFailoverControllerTest {
         assertNull(fixture.controller.onSourceOpenError("IO_ERROR"))
     }
 
+    @Test
+    fun `unsupported audio tracks switch automatically to the next source up to limit`() = runTest {
+        val fixture = Fixture(
+            listOf(
+                source(id = "s1"),
+                source(id = "s2"),
+                source(id = "s3"),
+                source(id = "s4"),
+                source(id = "s5"),
+            ),
+        )
+        val unsupported = audioTracks("en", support = C.FORMAT_UNSUPPORTED_SUBTYPE)
+
+        repeat(3) { step ->
+            fixture.controller.resolve(step).toList()
+            val action = fixture.controller.checkPlayableAudio(Player.STATE_READY, unsupported)
+            assertEquals(SourceFailoverAction.SwitchSource(step + 1, "switching audio"), action)
+        }
+
+        fixture.controller.resolve(3).toList()
+        val atLimit = fixture.controller.checkPlayableAudio(Player.STATE_READY, unsupported)
+        assertEquals(SourceFailoverAction.Notice("no supported audio"), atLimit)
+    }
+
+    @Test
+    fun `unsupported audio on the only source shows a notice instead of failing`() = runTest {
+        val fixture = Fixture(listOf(source(id = "only")))
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkPlayableAudio(
+            Player.STATE_READY,
+            audioTracks("en", support = C.FORMAT_UNSUPPORTED_SUBTYPE),
+        )
+
+        assertEquals(SourceFailoverAction.Notice("no supported audio"), action)
+    }
+
+    @Test
+    fun `supported audio tracks do not trigger audio failover`() = runTest {
+        val fixture = Fixture(listOf(source(id = "first"), source(id = "second")))
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkPlayableAudio(Player.STATE_READY, audioTracks("en"))
+
+        assertEquals(SourceFailoverAction.Ignored, action)
+    }
+
+    @Test
+    fun `Spanish-only does not accept empty supported audio even when title advertises Castellano`() = runTest {
+        val fixture = Fixture(
+            listOf(source(id = "remux", title = "Pelicula 2160p Castellano TrueHD")),
+            spanishOnly = true,
+            spanishFirst = true,
+        )
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkSpanishAudio(
+            Player.STATE_READY,
+            audioTracks("es", support = C.FORMAT_UNSUPPORTED_SUBTYPE),
+        )
+
+        assertEquals(SourceFailoverAction.FatalError("no verified Spanish"), action)
+    }
+
+    @Test
+    fun `Spanish-only skips unsupported audio to the next Spanish candidate`() = runTest {
+        val fixture = Fixture(
+            listOf(
+                source(id = "remux", title = "Pelicula 2160p Castellano TrueHD"),
+                source(id = "english", title = "Movie 1080p English"),
+                source(id = "castellano-ddp", title = "Pelicula 1080p Castellano DDP"),
+            ),
+            spanishOnly = true,
+            spanishFirst = true,
+        )
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkPlayableAudio(
+            Player.STATE_READY,
+            audioTracks("es", support = C.FORMAT_UNSUPPORTED_SUBTYPE),
+        )
+
+        assertEquals(SourceFailoverAction.SwitchSource(2, "switching audio"), action)
+    }
+
     private class Fixture(
         queue: List<StreamSource>,
         spanishOnly: Boolean = false,
@@ -157,6 +242,8 @@ class SourceFailoverControllerTest {
             StringsR.string.player_no_spanish_audio_trying_another_source -> "switching Spanish"
             StringsR.string.player_no_sources_with_verified_spanish_audio_available -> "no verified Spanish"
             StringsR.string.player_this_source_has_no_spanish_audio -> "not Spanish"
+            StringsR.string.player_no_supported_audio_trying_another_source -> "switching audio"
+            StringsR.string.player_this_source_has_no_supported_audio -> "no supported audio"
             StringsR.string.player_that_source_doesn_t_have_the_episode -> "missing episode"
             StringsR.string.player_source_open_error -> "open ${formatArgs[0]}"
             else -> "text $id"
@@ -186,7 +273,7 @@ class SourceFailoverControllerTest {
         resolveUrl = resolveUrl,
     )
 
-    private fun audioTracks(language: String): Tracks {
+    private fun audioTracks(language: String, support: Int = C.FORMAT_HANDLED): Tracks {
         val format = Format.Builder()
             .setId("audio-$language")
             .setLanguage(language)
@@ -195,7 +282,7 @@ class SourceFailoverControllerTest {
         val group = Tracks.Group(
             TrackGroup("audio", format),
             false,
-            intArrayOf(C.FORMAT_HANDLED),
+            intArrayOf(support),
             booleanArrayOf(false),
         )
         return Tracks(listOf(group))
