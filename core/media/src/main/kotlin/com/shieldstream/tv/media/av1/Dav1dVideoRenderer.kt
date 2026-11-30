@@ -17,6 +17,8 @@ import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.video.DecoderVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import com.shieldstream.tv.media.isDolbyVisionAv1
+import com.shieldstream.tv.media.recordInputBuffer
+import com.shieldstream.tv.model.VideoBitrateMeter
 
 @OptIn(UnstableApi::class)
 class Dav1dVideoRenderer(
@@ -24,7 +26,13 @@ class Dav1dVideoRenderer(
     eventHandler: Handler?,
     eventListener: VideoRendererEventListener?,
     maxDroppedFramesToNotify: Int,
+    private val bitrateMeter: VideoBitrateMeter? = null,
 ) : DecoderVideoRenderer(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify) {
+
+    override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
+        bitrateMeter?.recordInputBuffer(buffer)
+        super.onQueueInputBuffer(buffer)
+    }
 
     private var decoder: Dav1dDecoder? = null
 

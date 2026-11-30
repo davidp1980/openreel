@@ -422,6 +422,7 @@ class PlayerViewModelLiveTest {
         assertEquals(2, players.singleArgItems.size)
         assertEquals(1, fixture.viewModel.liveChannelIndex.value)
         assertEquals("24h", fixture.viewModel.title.value)
+        assertNull(fixture.viewModel.fileName.value)
 
         fixture.viewModel.onStop()
         fixture.viewModel.viewModelScope.cancel()
@@ -461,7 +462,7 @@ class PlayerViewModelLiveTest {
         val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
         val dataSourceFactory = mockk<DataSource.Factory>(relaxed = true)
         val media3Factory = mockk<Media3Factory>()
-        every { media3Factory.createPlayer(any()) } answers { players.create() }
+        every { media3Factory.createPlayer(any(), any()) } answers { players.create() }
         every { media3Factory.dataSourceFactory } returns dataSourceFactory
         val playbackPolicies = mockk<PlaybackPolicyProvider> {
             every { automatic() } returns policy

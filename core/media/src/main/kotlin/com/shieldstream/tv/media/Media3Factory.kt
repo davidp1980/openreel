@@ -2,6 +2,7 @@ package com.shieldstream.tv.media
 
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.PlaybackPolicy
+import com.shieldstream.tv.model.VideoBitrateMeter
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.media.MediaFormat
@@ -15,6 +16,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -53,7 +55,10 @@ class Media3Factory @Inject constructor(
 
     val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpDataSourceFactory)
 
-    fun createPlayer(policy: PlaybackPolicy): ExoPlayer {
+    fun createPlayer(policy: PlaybackPolicy): ExoPlayer =
+        createPlayer(policy, bitrateMeter = null)
+
+    fun createPlayer(policy: PlaybackPolicy, bitrateMeter: VideoBitrateMeter?): ExoPlayer {
         val codecSelector = MediaCodecSelector { mimeType, secure, tunneling ->
             val infos = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
             if (mimeType == MimeTypes.VIDEO_DOLBY_VISION) {
@@ -63,7 +68,7 @@ class Media3Factory @Inject constructor(
             }
         }
 
-        val renderersFactory = ShieldRenderersFactory(context)
+        val renderersFactory = ShieldRenderersFactory(context, bitrateMeter)
             .setEnableDecoderFallback(true)
             .setMediaCodecSelector(codecSelector)
 
@@ -110,7 +115,10 @@ class Media3Factory @Inject constructor(
 }
 
 @OptIn(UnstableApi::class)
-private class ShieldRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+private class ShieldRenderersFactory(
+    context: Context,
+    private val bitrateMeter: VideoBitrateMeter?,
+) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
         context: Context,
         extensionRendererMode: Int,
@@ -129,9 +137,10 @@ private class ShieldRenderersFactory(context: Context) : DefaultRenderersFactory
                 enableDecoderFallback,
                 eventHandler,
                 eventListener,
+                bitrateMeter,
             ),
         )
-        out.add(Dav1dVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50))
+        out.add(Dav1dVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, bitrateMeter))
         runCatching {
             val clazz = Class.forName("androidx.media3.decoder.av1.Libgav1VideoRenderer")
             val ctor = clazz.getConstructor(
@@ -154,6 +163,7 @@ private class DolbyVisionAwareVideoRenderer(
     enableDecoderFallback: Boolean,
     eventHandler: Handler?,
     eventListener: VideoRendererEventListener?,
+    private val bitrateMeter: VideoBitrateMeter?,
 ) : MediaCodecVideoRenderer(
     context,
     mediaCodecSelector,
@@ -163,6 +173,10 @@ private class DolbyVisionAwareVideoRenderer(
     eventListener,
     MAX_DROPPED_FRAMES_TO_NOTIFY,
 ) {
+    override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
+        bitrateMeter?.recordInputBuffer(buffer)
+        super.onQueueInputBuffer(buffer)
+    }
     override fun getDecoderInfos(
         mediaCodecSelector: MediaCodecSelector,
         format: Format,
@@ -210,4 +224,11 @@ private fun isDolbyVisionProfile7(format: Format): Boolean {
     if (format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return false
     val codecs = format.codecs ?: return false
     return codecs.startsWith("dvhe.07") || codecs.startsWith("dvh1.07")
+}
+
+@OptIn(UnstableApi::class)
+internal fun VideoBitrateMeter.recordInputBuffer(buffer: DecoderInputBuffer) {
+    if (buffer.isEndOfStream || buffer.timeUs == C.TIME_UNSET) return
+    val size = buffer.data?.remaining() ?: 0
+    if (size > 0) recordSample(buffer.timeUs, size)
 }

@@ -39,11 +39,14 @@ import com.shieldstream.tv.media.VideoFormatInspector
 import androidx.media3.common.PlaybackException
 import com.shieldstream.tv.model.ExternalSubtitle
 import com.shieldstream.tv.model.LiveChannelEntry
+import com.shieldstream.tv.model.PlaybackBitrate
+import com.shieldstream.tv.model.PlaybackFileName
 import com.shieldstream.tv.model.PlaybackVideoInfo
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitlePreference
+import com.shieldstream.tv.model.VideoBitrateMeter
 import com.shieldstream.tv.model.VideoFit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -143,6 +146,20 @@ class PlayerViewModel @Inject constructor(
     internal var zapDebounceMs: Long = ZAP_DEBOUNCE_MS
     private val _title = MutableStateFlow(playbackSnapshot?.label.orEmpty())
     val title: StateFlow<String> = _title.asStateFlow()
+
+    private val _fileName = MutableStateFlow<String?>(null)
+    val fileName: StateFlow<String?> = _fileName.asStateFlow()
+
+    private var activeBitrateMeter: VideoBitrateMeter? = null
+
+    fun currentBitrateBps(): Long? {
+        val videoFormat = _player.value?.videoFormat
+        return PlaybackBitrate.resolve(
+            measuredBps = activeBitrateMeter?.currentBitrateBps(),
+            formatAverageBitrate = videoFormat?.averageBitrate ?: Format.NO_VALUE,
+            formatBitrate = videoFormat?.bitrate ?: Format.NO_VALUE,
+        )
+    }
 
     val seekThumbnails: StateFlow<Boolean> = combine(
         settings.deviceOptimization,
@@ -289,6 +306,7 @@ class PlayerViewModel @Inject constructor(
         val current = _player.value
         _player.value = null
         _videoInfo.value = null
+        activeBitrateMeter = null
         current?.let(::releasePlayer)
     }
 
@@ -359,6 +377,7 @@ class PlayerViewModel @Inject constructor(
         currentSourceId = null
         resolvedUrl = null
         playingFileName = null
+        _fileName.value = null
         trackSelectionToRestore = null
         playbackRetries = 0
         if (queueSnapshot.isEmpty()) {
@@ -404,7 +423,15 @@ class PlayerViewModel @Inject constructor(
         subtitleCoordinator.onNewSource()
         val source = event.source
         Log.i("PlayerVM", "Fuente ${event.index + 1}/${queueSnapshot.size}: ${(source.fileName ?: source.title).take(120)}")
-        playingFileName = source.fileName ?: source.title
+        val resolvedFileName = PlaybackFileName.resolve(
+            sourceFileName = source.fileName,
+            resolvedUrl = event.url,
+            sourceTitle = source.title,
+            displayTitle = _title.value,
+            isLive = isLive,
+        )
+        playingFileName = resolvedFileName ?: source.fileName ?: source.title
+        _fileName.value = resolvedFileName
         currentSource = source
         currentSourceId = source.id
         trackSelectionToRestore = null // Es otra fuente: las pistas de la anterior no aplican.
@@ -672,9 +699,11 @@ class PlayerViewModel @Inject constructor(
             if (_player.value === player) {
                 _player.value = null
                 _videoInfo.value = null
+                activeBitrateMeter = null
             }
             releasePlayer(player)
             resolvedUrl = null
+            _fileName.value = null
             playFrom(action.index)
         }
     }
@@ -836,7 +865,8 @@ class PlayerViewModel @Inject constructor(
         earlyFrameRate = if (matchContentFrameRate && !isLive) frameRateProbe.probe(url) else null
         if (matchContentFrameRate && !isLive) trace("frame_rate_probe_finished", "rate=$earlyFrameRate")
         if (!playbackVisible || generation != playerGeneration) return
-        val player = media3Factory.createPlayer(policy)
+        val bitrateMeter = VideoBitrateMeter()
+        val player = media3Factory.createPlayer(policy, bitrateMeter)
         trace("player_created")
         if (matchContentFrameRate) {
             // PlayerScreen coordinates non-seamless Activity and surface display-mode changes.
@@ -991,6 +1021,7 @@ class PlayerViewModel @Inject constructor(
             player.setMediaItem(mediaItem, startPositionMs)
         }
         sourceFailover.onPlayerCreated()
+        activeBitrateMeter = bitrateMeter
         replaceActivePlayer(player)
         if (earlyFrameRate != null) {
             earlyPreparationPending = player

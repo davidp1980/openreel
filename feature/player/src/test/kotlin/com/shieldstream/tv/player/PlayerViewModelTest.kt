@@ -36,6 +36,7 @@ import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitleColor
 import com.shieldstream.tv.model.SubtitlePreference
+import com.shieldstream.tv.model.VideoBitrateMeter
 import com.shieldstream.tv.model.VideoFit
 import com.shieldstream.tv.strings.Texts
 import io.mockk.coVerify
@@ -296,6 +297,63 @@ class PlayerViewModelTest {
         fixture.viewModel.viewModelScope.cancel()
     }
 
+    @Test
+    fun `fileName is resolved from source fileName or fallback URL`() = runBlocking {
+        val fromSource = fixture(
+            players = FakePlayers(Tracks.EMPTY),
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+            sourceFileName = "Folder/Movie.2026.2160p.mkv",
+            resolveState = ResolveState.Ready("https://cdn.example/stream.mp4"),
+        )
+        fromSource.viewModel.start()
+        yield()
+        assertEquals("Movie.2026.2160p.mkv", fromSource.viewModel.fileName.value)
+        fromSource.viewModel.onStop()
+        fromSource.viewModel.viewModelScope.cancel()
+
+        val fromUrl = fixture(
+            players = FakePlayers(Tracks.EMPTY),
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+            sourceFileName = null,
+            resolveState = ResolveState.Ready("https://cdn.example/Movie.2026.HDR10%2B.mkv?token=1"),
+        )
+        fromUrl.viewModel.start()
+        yield()
+        assertEquals("Movie.2026.HDR10+.mkv", fromUrl.viewModel.fileName.value)
+        fromUrl.viewModel.onStop()
+        fromUrl.viewModel.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `currentBitrateBps falls back to format bitrate and prefers measured samples`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val fixture = fixture(players, flowOf(40), SubtitlePreference.OFF)
+        fixture.viewModel.start()
+        yield()
+
+        val format = Format.Builder()
+            .setSampleMimeType(MimeTypes.VIDEO_H265)
+            .setAverageBitrate(8_500_000)
+            .build()
+        every { players.player(0).videoFormat } returns format
+
+        // Before enough samples are recorded, falls back to Format.averageBitrate
+        assertEquals(8_500_000L, fixture.viewModel.currentBitrateBps())
+
+        // Once VideoBitrateMeter has >= 10 samples across >= 0.8s, measured bitrate wins
+        val meter = fixture.bitrateMeters.single()!!
+        for (i in 0 until 25) {
+            meter.recordSample(i * 40_000L, 100_000) // 25 fps * 100 KB = 20 Mbps
+        }
+        val measured = fixture.viewModel.currentBitrateBps()!!
+        assertTrue("Expected ~20 Mbps, got $measured", kotlin.math.abs(measured - 20_000_000L) < 500_000L)
+
+        fixture.viewModel.onStop()
+        fixture.viewModel.viewModelScope.cancel()
+    }
+
     private fun fixture(
         players: FakePlayers,
         bufferSecondsFlow: Flow<Int>,
@@ -306,10 +364,15 @@ class PlayerViewModelTest {
         resolveState: ResolveState = ResolveState.Ready("https://example.test/video"),
         videoFitFlow: Flow<VideoFit> = flowOf(VideoFit.FIT),
         trackMemory: TrackMemoryRepository = mockk(relaxed = true),
+        sourceFileName: String? = null,
     ): Fixture {
         val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
+        val bitrateMeters = mutableListOf<VideoBitrateMeter?>()
         val media3Factory = mockk<Media3Factory>()
-        every { media3Factory.createPlayer(any()) } answers { players.create() }
+        every { media3Factory.createPlayer(any(), any()) } answers {
+            bitrateMeters += secondArg<VideoBitrateMeter?>()
+            players.create()
+        }
         every { media3Factory.dataSourceFactory } returns mockk()
         val playbackPolicies = mockk<PlaybackPolicyProvider> {
             every { automatic() } returns policy
@@ -351,7 +414,7 @@ class PlayerViewModelTest {
         val holder = SelectedContentHolder().apply {
             selectItem(item)
             playQueue(
-                sources = listOf(source()),
+                sources = listOf(source(sourceFileName)),
                 label = "Movie",
                 progressKey = "movie:1",
                 media = PlaybackMedia(MediaType.MOVIE, "tt1", "Movie", "Movie", 2020),
@@ -364,6 +427,7 @@ class PlayerViewModelTest {
             settings = settings,
             watchProgress = watchProgress,
             holder = holder,
+            bitrateMeters = bitrateMeters,
             viewModel = PlayerViewModel(
                 media3Factory = media3Factory,
                 playbackPolicies = playbackPolicies,
@@ -383,7 +447,7 @@ class PlayerViewModelTest {
         )
     }
 
-    private fun source() = StreamSource(
+    private fun source(fileName: String? = null) = StreamSource(
         id = "source",
         title = "Source",
         infoHash = "hash",
@@ -395,6 +459,7 @@ class PlayerViewModelTest {
         seeders = 1,
         isCached = true,
         directUrl = "https://example.test/video",
+        fileName = fileName,
     )
 
     private fun spanishTextTracks(): Tracks {
@@ -417,6 +482,7 @@ class PlayerViewModelTest {
         val settings: SettingsRepository,
         val watchProgress: WatchProgressRepository,
         val holder: SelectedContentHolder,
+        val bitrateMeters: List<VideoBitrateMeter?>,
     )
 
     private class FakePlayers(private val tracks: Tracks) {

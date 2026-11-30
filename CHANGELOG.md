@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.62] - 2026-11-30
+
+### Added
+
+- **File name and real video bitrate in player overlay (`PlayerScreen`, `PlayerViewModel`, `Media3Factory`, `Dav1dVideoRenderer`, `PlaybackMediaBadges`, `PlaybackTelemetry`):**
+  - Display the active VOD file name under the title in the playback controls overlay (resolved from source metadata, decoded stream URL preserving `+`, or source release title; hidden on Live TV).
+  - Measure real video bitrate in bps over a 3-second media-time sliding window directly from compressed video frames queued to both hardware (`MediaCodecVideoRenderer`) and software (`Dav1dVideoRenderer`) decoders, falling back to `Format` bitrate metadata when available, and display it as a live badge (`Mbps`/`kbps`) only while the controls overlay is visible.
+
 ## [1.0.61] - 2026-11-29
 
 ### Improved

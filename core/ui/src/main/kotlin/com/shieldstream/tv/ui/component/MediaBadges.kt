@@ -46,17 +46,22 @@ fun SourceMediaBadges(
 }
 
 @Composable
-fun PlaybackMediaBadges(info: PlaybackVideoInfo, modifier: Modifier = Modifier) {
+fun PlaybackMediaBadges(
+    info: PlaybackVideoInfo?,
+    bitrateLabel: String? = null,
+    modifier: Modifier = Modifier,
+) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        info.resolutionLabel?.let { MediaBadge(it, AppIcons.Movie, BadgeColors.Neutral) }
-        if (info.hdrType != HdrType.SDR) {
+        info?.resolutionLabel?.let { MediaBadge(it, AppIcons.Movie, BadgeColors.Neutral) }
+        if (info != null && info.hdrType != HdrType.SDR) {
             MediaBadge(hdrLabel(info.hdrType), hdrIcon(info.hdrType), hdrColor(info.hdrType))
         }
-        info.codec?.let { MediaBadge(it.label, AppIcons.Memory, BadgeColors.Codec) }
-        info.hardwareDecode?.let { hardware ->
+        info?.codec?.let { MediaBadge(it.label, AppIcons.Memory, BadgeColors.Codec) }
+        info?.hardwareDecode?.let { hardware ->
             if (hardware) MediaBadge("HW", AppIcons.Memory, BadgeColors.Hardware)
             else MediaBadge("CPU", AppIcons.Memory, BadgeColors.Software)
         }
+        bitrateLabel?.let { MediaBadge(it, AppIcons.Trending, BadgeColors.Neutral) }
     }
 }
 

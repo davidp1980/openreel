@@ -86,6 +86,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.shieldstream.tv.model.PlaybackBitrate
 import com.shieldstream.tv.model.VideoFit
 import com.shieldstream.tv.ui.component.AppIcons
 import com.shieldstream.tv.ui.component.CardImage
@@ -108,6 +109,7 @@ fun PlayerScreen(
     val videoInfo by viewModel.videoInfo.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val title by viewModel.title.collectAsStateWithLifecycle()
+    val fileName by viewModel.fileName.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val externalSubs by viewModel.externalSubs.collectAsStateWithLifecycle()
     val activeExternal by viewModel.activeExternal.collectAsStateWithLifecycle()
@@ -638,11 +640,20 @@ fun PlayerScreen(
 
         if (state == PlayerUiState.Playing) {
             AnimatedVisibility(visible = controlsVisible && !syncOpen && !channelListOpen, enter = fadeIn(), exit = fadeOut()) {
+                var bitrateBps by remember(player) { mutableStateOf(viewModel.currentBitrateBps()) }
+                LaunchedEffect(player) {
+                    while (true) {
+                        bitrateBps = viewModel.currentBitrateBps()
+                        delay(BITRATE_POLL_MS)
+                    }
+                }
                 ControlsOverlay(
                     title = title,
+                    fileName = fileName,
                     channelBadge = channelBadge,
                     logoUrl = currentLiveChannel?.logoUrl,
                     videoInfo = videoInfo,
+                    bitrateLabel = bitrateBps?.let(PlaybackBitrate::format),
                     playback = playback,
                     scrubMs = scrubMs,
                     thumbs = thumbs,
@@ -810,6 +821,7 @@ private const val LIVE_EDGE_TOLERANCE_MS = 15_000L
 private const val CONTROLS_HIDE_MS = 4_000L
 private const val LIVE_ACTIONS_HIDE_MS = 5_000L
 private const val BUFFERING_INDICATOR_DELAY_MS = 400L
+private const val BITRATE_POLL_MS = 1_000L
 
 @Composable
 private fun PlayerPill(text: String, icon: ImageVector, fill: Float?, modifier: Modifier = Modifier) {
@@ -926,9 +938,11 @@ private fun LiveChannelIdentity(logoUrl: String?, channelBadge: String?) {
 @Composable
 private fun ControlsOverlay(
     title: String,
+    fileName: String?,
     channelBadge: String?,
     logoUrl: String?,
     videoInfo: PlaybackVideoInfo?,
+    bitrateLabel: String?,
     playback: PlaybackState,
     scrubMs: Long?,
     thumbs: SeekThumbnails?,
@@ -965,9 +979,19 @@ private fun ControlsOverlay(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            videoInfo?.let {
+            if (!fileName.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = fileName,
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (videoInfo != null || bitrateLabel != null) {
                 Spacer(Modifier.height(8.dp))
-                PlaybackMediaBadges(it)
+                PlaybackMediaBadges(info = videoInfo, bitrateLabel = bitrateLabel)
             }
         }
         Column(
