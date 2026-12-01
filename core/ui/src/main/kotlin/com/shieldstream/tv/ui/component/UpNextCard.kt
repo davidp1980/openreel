@@ -54,7 +54,7 @@ fun UpNextCard(
     highlightBadge: Boolean = true,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale = if (focused) 1.04f else 1f
+    val scale = rememberCardFocusScale(focused)
 
     Box(
         modifier = modifier
@@ -67,8 +67,9 @@ fun UpNextCard(
             }
             .tvClickable(onLongClick = onLongClick, onClick = onClick)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scale.value
+                scaleX = s
+                scaleY = s
             }
             .clip(UpNextCardShape)
             .background(AppColors.Placeholder)

@@ -81,6 +81,7 @@ import com.shieldstream.tv.ui.component.CardImage
 import com.shieldstream.tv.ui.component.StatusPill
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
+import com.shieldstream.tv.ui.component.rememberCardFocusScale
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.AppColors
@@ -580,7 +581,7 @@ private fun LiveChannelCard(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale = if (focused) 1.04f else 1f
+    val scale = rememberCardFocusScale(focused)
     val isUpcoming = channel.isUpcomingAt(nowMillis)
     val startLabel = remember(channel.startsAtMillis) {
         channel.startsAtMillis?.let { SimpleDateFormat("HH:mm", Lang.locale).format(Date(it)) }
@@ -601,8 +602,9 @@ private fun LiveChannelCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    val s = scale.value
+                    scaleX = s
+                    scaleY = s
                 }
                 .clip(AppShapes.Control)
                 .background(AppColors.Placeholder)

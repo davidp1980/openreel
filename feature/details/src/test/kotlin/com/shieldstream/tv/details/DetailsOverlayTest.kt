@@ -153,6 +153,16 @@ class DetailsOverlayTest {
                 skipPlayFocus = true,
             ),
         )
+        assertFalse(
+            shouldRestorePlayFocus(
+                panelOpen = false,
+                actionsOpen = false,
+                episodeMenuOpen = false,
+                reopenSources = false,
+                skipPlayFocus = false,
+                overviewOpen = true,
+            ),
+        )
     }
 
     private fun seriesContent(

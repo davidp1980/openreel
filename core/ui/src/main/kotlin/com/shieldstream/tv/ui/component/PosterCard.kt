@@ -65,7 +65,7 @@ fun PosterCard(
     caption: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale = if (focused) 1.04f else 1f
+    val scale = rememberCardFocusScale(focused)
 
     Column(
         modifier = modifier
@@ -82,8 +82,9 @@ fun PosterCard(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    val s = scale.value
+                    scaleX = s
+                    scaleY = s
                 }
                 .clip(CardShape)
                 .background(AppColors.Placeholder)
@@ -181,7 +182,7 @@ fun ContinueCard(
     newEpisodeCount: Int = 0,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale = if (focused) 1.04f else 1f
+    val scale = rememberCardFocusScale(focused)
 
     Box(
         modifier = modifier
@@ -194,8 +195,9 @@ fun ContinueCard(
             }
             .tvClickable(onLongClick = onLongClick, onClick = onClick)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scale.value
+                scaleX = s
+                scaleY = s
             }
             .clip(CardShape)
             .background(AppColors.Placeholder)

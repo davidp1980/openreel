@@ -7,7 +7,6 @@ import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.domain.TraktRatingTarget
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -15,6 +14,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -106,6 +107,7 @@ import com.shieldstream.tv.ui.component.ProvidePivotScroll
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.formatEpisodeDate
 import com.shieldstream.tv.ui.component.onBackKey
+import com.shieldstream.tv.ui.component.rememberCardFocusScale
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 import kotlinx.coroutines.launch
@@ -147,7 +149,8 @@ internal fun shouldRestorePlayFocus(
     episodeMenuOpen: Boolean,
     reopenSources: Boolean,
     skipPlayFocus: Boolean,
-): Boolean = !panelOpen && !actionsOpen && !episodeMenuOpen && !reopenSources && !skipPlayFocus
+    overviewOpen: Boolean = false,
+): Boolean = !panelOpen && !actionsOpen && !episodeMenuOpen && !overviewOpen && !reopenSources && !skipPlayFocus
 
 /** Shows at most [max] language codes and summarises the rest, e.g. "EN/RU/IT +4". */
 internal fun compactLanguages(languages: List<String>, max: Int = 3): String {
@@ -216,12 +219,14 @@ private fun DetailsContent(
         }
     }
     var actionsOpen by remember { mutableStateOf(false) }
+    var overviewOpen by remember { mutableStateOf(false) }
     var ratingTarget by remember { mutableStateOf<TraktRatingTarget?>(null) }
     var episodeMenu by remember { mutableStateOf<Episode?>(null) }
-    BackHandler(enabled = actionsOpen || episodeMenu != null || !panelOpen) {
+    BackHandler(enabled = actionsOpen || episodeMenu != null || overviewOpen || !panelOpen) {
         when {
             ratingTarget != null -> ratingTarget = null
             episodeMenu != null -> episodeMenu = null
+            overviewOpen -> overviewOpen = false
             else -> when (detailsBackAction(actionsOpen, panelOpen)) {
                 DetailsBackAction.DISMISS_ACTIONS -> actionsOpen = false
                 DetailsBackAction.DISMISS_SOURCES -> panelOpen = false
@@ -234,10 +239,19 @@ private fun DetailsContent(
     var skipPlayFocus by remember { mutableStateOf(viewModel.consumeSimilarFocusRestore()) }
     var resumeTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
-    LaunchedEffect(panelOpen, actionsOpen, episodeMenu, reopenSources, resumeTick) {
-        if (panelOpen || actionsOpen || episodeMenu != null) {
+    LaunchedEffect(panelOpen, actionsOpen, episodeMenu, overviewOpen, reopenSources, resumeTick) {
+        if (panelOpen || actionsOpen || episodeMenu != null || overviewOpen) {
             skipPlayFocus = false
-        } else if (shouldRestorePlayFocus(panelOpen, actionsOpen, episodeMenu != null, reopenSources, skipPlayFocus)) {
+        } else if (
+            shouldRestorePlayFocus(
+                panelOpen = panelOpen,
+                actionsOpen = actionsOpen,
+                episodeMenuOpen = episodeMenu != null,
+                reopenSources = reopenSources,
+                skipPlayFocus = skipPlayFocus,
+                overviewOpen = overviewOpen,
+            )
+        ) {
             playRequester.requestFocusWithRetry()
         }
     }
@@ -245,8 +259,9 @@ private fun DetailsContent(
     val item = state.details.item
     val scrollState = rememberScrollState()
     val scrollScope = rememberCoroutineScope()
+    val interactive = !panelOpen && !actionsOpen && episodeMenu == null && !overviewOpen
 
-    Box(Modifier.fillMaxSize().onBackKey(enabled = panelOpen && !actionsOpen) { panelOpen = false }) {
+    Box(Modifier.fillMaxSize().onBackKey(enabled = panelOpen && !actionsOpen && !overviewOpen) { panelOpen = false }) {
         // Scrims are baked into the bitmap. As two full-screen gradients over the image they cost
         // ~22 ms of GPU time per frame on the Nokia 8010 (median frame 48 ms vs 20 ms baked).
         (item.backdropUrl ?: item.posterUrl)?.let { url ->
@@ -263,7 +278,7 @@ private fun DetailsContent(
             InfoBlock(
                 details = state.details,
                 state = state,
-                interactive = !panelOpen && !actionsOpen && episodeMenu == null,
+                interactive = interactive,
                 playRequester = playRequester,
                 onPlay = { viewModel.play() },
                 onPlayFromStart = { viewModel.play(fromStart = true) },
@@ -272,6 +287,7 @@ private fun DetailsContent(
                     panelOpen = true
                 },
                 onOpenActions = { actionsOpen = true },
+                onOpenOverview = { overviewOpen = true },
                 onScrollToTop = { scrollScope.launch { scrollState.scrollTo(0) } },
                 modifier = Modifier.padding(start = 56.dp, end = 56.dp),
             )
@@ -280,7 +296,7 @@ private fun DetailsContent(
                 Spacer(Modifier.height(12.dp))
                 SeasonsAndEpisodes(
                     state = state,
-                    interactive = !panelOpen && !actionsOpen && episodeMenu == null,
+                    interactive = interactive,
                     onSeason = { viewModel.selectSeason(it) },
                     onEpisode = { viewModel.playEpisode(it) },
                     onEpisodeLongPress = { episodeMenu = it },
@@ -292,7 +308,7 @@ private fun DetailsContent(
                 if (state.details.cast.isNotEmpty()) {
                     CastRow(
                         cast = state.details.cast,
-                        interactive = !panelOpen && !actionsOpen && episodeMenu == null,
+                        interactive = interactive,
                         onOpenActor = onOpenActor,
                     )
                 }
@@ -381,6 +397,15 @@ private fun DetailsContent(
                 onDismiss = { episodeMenu = null },
             )
         }
+
+        if (overviewOpen) {
+            OverviewDialog(
+                title = item.title,
+                tagline = state.details.tagline,
+                overview = item.overview.ifBlank { state.details.tagline.orEmpty() },
+                onDismiss = { overviewOpen = false },
+            )
+        }
     }
 
     state.message?.let { msg ->
@@ -420,14 +445,21 @@ private fun CastRow(
 @Composable
 private fun ActorCard(actor: CastMember, enabled: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val scale = rememberCardFocusScale(focused)
     val foreground = if (focused) Color.Black else Color.White
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .zIndex(if (focused) 1f else 0f)
             .width(120.dp)
-            .background(if (focused) Color.White else Color.White.copy(alpha = 0.06f), AppShapes.Control)
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(enabled = enabled, onClick = onClick)
+            .graphicsLayer {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
+            .background(if (focused) Color.White else Color.White.copy(alpha = 0.06f), AppShapes.Control)
             .padding(8.dp),
     ) {
         AsyncImage(
@@ -467,19 +499,18 @@ private fun InfoBlock(
     onPlayFromStart: () -> Unit,
     onOpenSources: () -> Unit,
     onOpenActions: () -> Unit,
+    onOpenOverview: () -> Unit,
     onScrollToTop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val item = details.item
+    val overview = item.overview.ifBlank { details.tagline.orEmpty() }
+    val previewMaxLines = if (state.isSeries) 3 else 4
+    var truncated by remember(overview, previewMaxLines) { mutableStateOf(false) }
+    var overviewFocused by remember { mutableStateOf(false) }
+    val overviewRequester = remember { FocusRequester() }
     Column(
-        modifier
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                    onScrollToTop()
-                    true
-                } else false
-            }
-            .widthIn(max = 600.dp),
+        modifier.widthIn(max = 600.dp),
     ) {
         if (details.logoUrl != null) {
             AsyncImage(
@@ -521,20 +552,76 @@ private fun InfoBlock(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = item.overview.ifBlank { details.tagline.orEmpty() },
-            color = Color.White.copy(alpha = 0.9f),
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = if (state.isSeries) 2 else 3,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (overview.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            val overviewModifier = if (truncated) {
+                Modifier
+                    .focusRequester(overviewRequester)
+                    .onFocusChanged {
+                        overviewFocused = it.isFocused
+                        if (it.isFocused) onScrollToTop()
+                    }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                            onScrollToTop()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .focusProperties { down = playRequester }
+                    .clip(AppShapes.Control)
+                    .background(if (overviewFocused) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (overviewFocused) Color.White.copy(alpha = 0.85f) else Color.Transparent,
+                        shape = AppShapes.Control,
+                    )
+                    .tvClickable(enabled = interactive, onClick = onOpenOverview)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            } else {
+                Modifier
+            }
+            Column(overviewModifier) {
+                Text(
+                    text = overview,
+                    color = Color.White.copy(alpha = 0.9f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = previewMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { truncated = it.hasVisualOverflow },
+                )
+                if (truncated) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = localizedStringResource(StringsR.string.details_read_more),
+                        color = if (overviewFocused) Color.White else Grey,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(20.dp))
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
+            modifier = Modifier
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .then(
+                    if (truncated) {
+                        Modifier.focusProperties { up = overviewRequester }
+                    } else {
+                        Modifier.onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                onScrollToTop()
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    },
+                ),
         ) {
             val progress = state.mainProgress
             val resumable = progress?.isResumable == true
@@ -590,6 +677,101 @@ private fun InfoBlock(
         }
         Spacer(Modifier.height(12.dp))
         SourcesStatus(state)
+    }
+}
+
+@Composable
+private fun OverviewDialog(
+    title: String,
+    tagline: String?,
+    overview: String,
+    onDismiss: () -> Unit,
+) {
+    val closeRequester = remember { FocusRequester() }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        closeRequester.requestFocusWithRetry()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(3f)
+            .background(Color.Black.copy(alpha = 0.88f))
+            .onBackKey(enabled = true, onBack = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .heightIn(max = 460.dp)
+                .clip(AppShapes.Control)
+                .background(AppColors.BackgroundRaised)
+                .border(1.dp, Color.White.copy(alpha = 0.14f), AppShapes.Control)
+                .padding(28.dp),
+        ) {
+            Text(
+                text = title,
+                color = Color.White,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!tagline.isNullOrBlank() && tagline != overview) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = tagline,
+                    color = Grey,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(scrollState),
+            ) {
+                Text(
+                    text = overview,
+                    color = Color.White.copy(alpha = 0.92f),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                TvButton(
+                    text = localizedStringResource(StringsR.string.details_close),
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .focusRequester(closeRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionUp -> {
+                                    scope.launch { scrollState.animateScrollBy(-120f) }
+                                    true
+                                }
+                                Key.DirectionDown -> {
+                                    scope.launch { scrollState.animateScrollBy(120f) }
+                                    true
+                                }
+                                Key.DirectionLeft, Key.DirectionRight -> true
+                                else -> false
+                            }
+                        },
+                )
+                if (scrollState.canScrollForward || scrollState.canScrollBackward) {
+                    Text(
+                        text = localizedStringResource(StringsR.string.details_overview_scroll_hint),
+                        color = Grey,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1184,15 +1366,16 @@ private fun EpisodeCard(
     onLongClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "episodeScale")
+    val scale = rememberCardFocusScale(focused)
     val shape = AppShapes.Control
     Column(
         Modifier
             .width(200.dp)
             .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scale.value
+                scaleX = s
+                scaleY = s
             },
     ) {
         Box(

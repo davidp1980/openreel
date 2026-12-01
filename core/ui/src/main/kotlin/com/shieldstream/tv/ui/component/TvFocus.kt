@@ -1,5 +1,8 @@
 package com.shieldstream.tv.ui.component
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -7,6 +10,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +27,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.shieldstream.tv.ui.theme.LocalLightweightUi
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -113,3 +118,24 @@ fun Modifier.tvClickable(onLongClick: (() -> Unit)?, onClick: () -> Unit): Modif
     } else {
         combinedClickable(interactionSource = null, indication = null, onLongClick = onLongClick, onClick = onClick)
     }
+
+const val CardFocusedScale: Float = 1.05f
+private const val CardScaleDurationMs: Int = 150
+
+/**
+ * Subtle animated focus zoom for TV cards. Returns [State] so callers read `scale.value` inside
+ * `graphicsLayer` without recomposing on every animation frame, and snaps immediately in
+ * lightweight UI mode.
+ */
+@Composable
+fun rememberCardFocusScale(
+    focused: Boolean,
+    focusedScale: Float = CardFocusedScale,
+): State<Float> {
+    val duration = if (LocalLightweightUi.current) 0 else CardScaleDurationMs
+    return animateFloatAsState(
+        targetValue = if (focused) focusedScale else 1f,
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing),
+        label = "cardFocusScale",
+    )
+}

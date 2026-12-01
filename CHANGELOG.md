@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.63] - 2026-12-01
+
+### Improved
+
+- **Full synopsis modal on Details (`DetailsScreen`):** expand the preview to 3 lines on series and 4 on movies, show a focusable "Read more" / "Leer más" indicator whenever the overview overflows, and open a scrollable full-synopsis dialog (`OverviewDialog`) with D-pad Up/Down scrolling and proper Back/focus restoration.
+- **Subtle animated card focus zoom (`TvFocus`, `PosterCard`, `UpNextCard`, `LiveTvScreen`, `DetailsScreen`):** add a shared `rememberCardFocusScale` (`1.05x`, `150 ms` `FastOutSlowInEasing`) applied inside `graphicsLayer` across poster, Continue Watching, Up Next, Live TV, episode, and cast cards without per-frame recompositions, snapping immediately in Lightweight UI mode.
+
 ## [1.0.62] - 2026-11-30
 
 ### Added
