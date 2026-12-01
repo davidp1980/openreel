@@ -1,5 +1,6 @@
 package com.shieldstream.tv.data.repository
 
+import com.shieldstream.tv.domain.AddedMagnet
 import com.shieldstream.tv.domain.ApiKeysRepository
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.network.api.AllDebridApi
@@ -41,6 +42,25 @@ class AllDebridRepositoryImplTest {
         )
 
         assertEquals("123", repository.addMagnet("magnet:?xt=urn:btih:hash"))
+    }
+
+    @Test
+    fun `addMagnetWithStatus preserves upload ready flag`() = runTest {
+        coEvery { api.uploadMagnet("Bearer user-key", "magnet:?xt=urn:btih:cached") } returns AllDebridResponse(
+            status = "success",
+            data = AllDebridUploadDataDto(
+                magnets = listOf(AllDebridUploadMagnetDto(id = 123, ready = true)),
+            ),
+        )
+        coEvery { api.uploadMagnet("Bearer user-key", "magnet:?xt=urn:btih:uncached") } returns AllDebridResponse(
+            status = "success",
+            data = AllDebridUploadDataDto(
+                magnets = listOf(AllDebridUploadMagnetDto(id = 124, ready = false)),
+            ),
+        )
+
+        assertEquals(AddedMagnet("123", cached = true), repository.addMagnetWithStatus("magnet:?xt=urn:btih:cached"))
+        assertEquals(AddedMagnet("124", cached = false), repository.addMagnetWithStatus("magnet:?xt=urn:btih:uncached"))
     }
 
     @Test

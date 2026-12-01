@@ -127,6 +127,20 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun `uncached AllDebrid magnet fails immediately without polling when upload reports not ready`() = runTest {
+        val fixture = Fixture()
+        fixture.selectedDebrid.value = DebridService.ALLDEBRID
+        fixture.allDebridTorrents.uploadCached = false
+
+        val states = fixture.useCase(source()).toList()
+
+        val failure = states.filterIsInstance<ResolveState.Failed>().single()
+        assertTrue(failure.notCached)
+        assertEquals(0, fixture.allDebridTorrents.torrentInfoCalls)
+        assertEquals(listOf("torrent"), fixture.allDebridTorrents.deleted)
+    }
+
+    @Test
     fun `cancelling AllDebrid resolution still deletes the upload`() = runTest {
         val fixture = Fixture()
         fixture.selectedDebrid.value = DebridService.ALLDEBRID
@@ -263,6 +277,8 @@ class ResolveStreamUseCaseTest {
         var onSelectFiles: () -> Unit = {}
         var onTorrentInfo: () -> Unit = {}
         var addMagnetCalls = 0
+        var torrentInfoCalls = 0
+        var uploadCached: Boolean? = null
         var selectedFiles = listOf<Int>()
         val deleted = mutableListOf<String>()
 
@@ -273,7 +289,11 @@ class ResolveStreamUseCaseTest {
             return "torrent"
         }
 
+        override suspend fun addMagnetWithStatus(magnet: String): AddedMagnet =
+            AddedMagnet(addMagnet(magnet), uploadCached)
+
         override suspend fun torrentInfo(torrentId: String): RdTorrentInfo {
+            torrentInfoCalls++
             onTorrentInfo()
             return currentInfo ?: error("torrentInfo was not configured")
         }

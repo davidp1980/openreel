@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.65] - 2026-12-01
+
+### Improved
+
+- **Instant uncached-source skip for AllDebrid (`AllDebridRepositoryImpl`, `ResolveStreamUseCase`):** use the `ready` flag returned by `v4/magnet/upload` to discard and delete uncached magnets immediately instead of waiting for the 6-second polling timeout before trying the next source.
+
 ## [1.0.64] - 2026-12-01
 
 ### Fixed

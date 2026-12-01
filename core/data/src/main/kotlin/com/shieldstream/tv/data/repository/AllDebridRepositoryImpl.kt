@@ -1,5 +1,6 @@
 package com.shieldstream.tv.data.repository
 
+import com.shieldstream.tv.domain.AddedMagnet
 import com.shieldstream.tv.domain.AllDebridRepository
 import com.shieldstream.tv.domain.ApiKeysRepository
 import com.shieldstream.tv.domain.ApiService
@@ -32,15 +33,18 @@ class AllDebridRepositoryImpl @Inject constructor(
         return null
     }
 
-    override suspend fun addMagnet(magnet: String): String {
+    override suspend fun addMagnetWithStatus(magnet: String): AddedMagnet {
         val response = api.uploadMagnet(authorization(), magnet)
         val data = response.requireData()
         val uploaded = data.magnets.firstOrNull()
             ?: throw IOException(texts.get(StringsR.string.data_couldn_t_verify))
         uploaded.error?.let { throw IOException(it.message ?: texts.get(StringsR.string.data_couldn_t_verify)) }
-        return uploaded.id?.takeIf { it > 0 }?.toString()
+        val id = uploaded.id?.takeIf { it > 0 }?.toString()
             ?: throw IOException(texts.get(StringsR.string.data_couldn_t_verify))
+        return AddedMagnet(id = id, cached = uploaded.ready)
     }
+
+    override suspend fun addMagnet(magnet: String): String = addMagnetWithStatus(magnet).id
 
     override suspend fun torrentInfo(torrentId: String): RdTorrentInfo {
         val status = api.magnetStatus(authorization(), torrentId).requireData().magnets

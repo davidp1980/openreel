@@ -75,9 +75,14 @@ class ResolveStreamUseCase(
         }
 
         emit(ResolveState.Progress(texts.addingToDebrid(service.title)))
-        val torrentId = debrid.addMagnet(source.magnet)
+        val added = debrid.addMagnetWithStatus(source.magnet)
+        val torrentId = added.id
         var keep = false
         try {
+            if (added.cached == false) {
+                emit(ResolveState.Failed(texts.sourceNotCached(service.title), notCached = true))
+                return@flow
+            }
             if (debrid.requiresFileSelection) {
                 val converted = poll(debrid, service.title, torrentId, MAGNET_TIMEOUT_MS) {
                     it.status == RdTorrentInfo.STATUS_WAITING_SELECTION ||
