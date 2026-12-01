@@ -15,7 +15,7 @@ enum class DebridService(
     OFFCLOUD("Offcloud", "offcloud", "OC", ApiService.OFFCLOUD),
     ;
 
-    val viaTorrentio: Boolean get() = this != REAL_DEBRID
+    val viaTorrentio: Boolean get() = !supportsDirectMagnetResolution
 
     /** These services have an in-app magnet resolver; scrapers do not need Torrentio. */
     val supportsDirectMagnetResolution: Boolean get() = this == REAL_DEBRID || this == ALLDEBRID

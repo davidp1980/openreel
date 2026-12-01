@@ -64,7 +64,7 @@ class CatalogRepositoryStreamsTest {
 
     @Test
     fun `AllDebrid scraper result survives a Torrentio failure`() = runTest {
-        coEvery { torrentio.streamsWithConfig(any(), "movie", "tt1234567") } throws IOException("Torrentio unavailable")
+        coEvery { torrentio.streams("movie", "tt1234567") } throws IOException("Torrentio unavailable")
         coEvery { torrentio.postJson("https://api.knaben.org/v1", any()) } returns """
             {"hits":[{"title":"Example Movie 2024 1080p","hash":"0123456789abcdef0123456789abcdef01234567","bytes":1073741824,"seeders":12}]}
         """.trimIndent().toResponseBody("application/json".toMediaType())
@@ -75,7 +75,7 @@ class CatalogRepositoryStreamsTest {
         assertEquals(listOf("0123456789abcdef0123456789abcdef01234567"), result.sources.map { it.infoHash })
         assertEquals("KNABEN:0123456789abcdef0123456789abcdef01234567:0", result.sources.single().id)
         assertTrue(result.pending.isEmpty())
-        coVerify(exactly = 1) { torrentio.streamsWithConfig(any(), "movie", "tt1234567") }
+        coVerify(exactly = 1) { torrentio.streams("movie", "tt1234567") }
         coVerify(exactly = 1) { torrentio.postJson("https://api.knaben.org/v1", any()) }
     }
 

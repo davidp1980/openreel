@@ -98,7 +98,7 @@
     <string name="settings_settings">SETTINGS</string>
     <string name="settings_service_keys_playback_and_app_version">Service keys, playback and app version</string>
     <string name="settings_debrid_service">Debrid service</string>
-    <string name="settings_real_debrid_connects_directly_from_the_shield">Real-Debrid connects directly from the Shield: your key never leaves your home.</string>
+    <string name="settings_real_debrid_connects_directly_from_the_shield">%1$s connects directly from the Shield: your key never leaves your home.</string>
     <string name="settings_other_services">Other services</string>
     <string name="settings_torrentio_sources_opensubtitles_and_podnapisi_subtitles_don">Torrentio (sources), OpenSubtitles and Podnapisi (subtitles) don\'t need a key.</string>
     <string name="settings_source_finders">Source finders</string>
@@ -142,7 +142,7 @@
     <string name="settings_ok_to_open">OK to open ›</string>
     <string name="settings_service_in_use">Service in use</string>
     <string name="settings_sources_and_links_through_torrentio">Sources and links through Torrentio.</string>
-    <string name="settings_direct_connection_to_real_debrid">Direct connection to Real-Debrid.</string>
+    <string name="settings_direct_connection_to_real_debrid">Direct connection to %1$s.</string>
     <string name="settings_lightweight_ui">Lightweight UI</string>
     <string name="settings_soft_backdrops">Soft backgrounds</string>
     <string name="settings_soft_backdrops_summary">Blurs the artwork behind the Home rows so titles stand out.</string>

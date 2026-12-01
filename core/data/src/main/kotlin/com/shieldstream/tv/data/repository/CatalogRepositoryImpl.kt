@@ -943,7 +943,7 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     private suspend fun cometStreams(item: CatalogItem, type: String, streamId: String): List<StreamSource> {
-        if (settings.debridService.first().viaTorrentio) return emptyList()
+        if (settings.debridService.first() != DebridService.REAL_DEBRID) return emptyList()
         val token = store.getSecret(TokenStore.RD_TOKEN)?.takeIf { it.isNotBlank() } ?: return emptyList()
         val params = org.json.JSONObject()
             .put("indexers", org.json.JSONArray()).put("maxResults", 0).put("maxSize", 0)

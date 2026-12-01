@@ -281,7 +281,7 @@ private fun SettingsList(
                     if (state.debrid.viaTorrentio) {
                         localizedStringResource(StringsR.string.settings_torrentio_debrid_explanation, state.debrid.title)
                     } else {
-                        localizedStringResource(StringsR.string.settings_real_debrid_connects_directly_from_the_shield)
+                        localizedStringResource(StringsR.string.settings_real_debrid_connects_directly_from_the_shield, state.debrid.title)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
@@ -828,7 +828,7 @@ internal fun DebridSelectorCard(active: DebridService, onChange: (DebridService)
                     color = Color.White,
                 )
                 Text(
-                    if (active.viaTorrentio) localizedStringResource(StringsR.string.settings_sources_and_links_through_torrentio) else localizedStringResource(StringsR.string.settings_direct_connection_to_real_debrid),
+                    if (active.viaTorrentio) localizedStringResource(StringsR.string.settings_sources_and_links_through_torrentio) else localizedStringResource(StringsR.string.settings_direct_connection_to_real_debrid, active.title),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                 )

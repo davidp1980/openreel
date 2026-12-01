@@ -1,6 +1,11 @@
 package com.shieldstream.tv.network.api
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonTransformingSerializer
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
@@ -90,7 +95,7 @@ data class AllDebridPinCheckDto(
 
 @Serializable
 data class AllDebridUnlockDto(
-    val link: String,
+    val link: String = "",
 )
 
 @Serializable
@@ -120,8 +125,23 @@ data class AllDebridUploadMagnetDto(
 
 @Serializable
 data class AllDebridStatusDataDto(
+    @Serializable(with = AllDebridStatusListSerializer::class)
     val magnets: List<AllDebridStatusDto> = emptyList(),
 )
+
+object AllDebridStatusListSerializer : JsonTransformingSerializer<List<AllDebridStatusDto>>(
+    ListSerializer(AllDebridStatusDto.serializer()),
+) {
+    override fun transformDeserialize(element: JsonElement): JsonElement = when (element) {
+        is JsonArray -> element
+        is JsonObject -> if ("id" in element) {
+            JsonArray(listOf(element))
+        } else {
+            JsonArray(element.values.filterIsInstance<JsonObject>())
+        }
+        else -> JsonArray(emptyList())
+    }
+}
 
 @Serializable
 data class AllDebridStatusDto(

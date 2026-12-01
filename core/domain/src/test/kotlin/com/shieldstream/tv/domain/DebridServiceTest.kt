@@ -10,4 +10,11 @@ class DebridServiceTest {
 
         assertEquals(setOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID), supported)
     }
+
+    @Test
+    fun `services with direct magnet resolution do not route Torrentio through external servers`() {
+        val direct = DebridService.entries.filter { !it.viaTorrentio }.toSet()
+
+        assertEquals(setOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID), direct)
+    }
 }

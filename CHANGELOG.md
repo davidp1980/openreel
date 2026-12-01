@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.64] - 2026-12-01
+
+### Fixed
+
+- **AllDebrid magnet playback (`AllDebridApi`, `DebridService`, `CatalogRepositoryImpl`, `SettingsScreen`):**
+  - Handle single-object, array, and ID-keyed map formats for `data.magnets` in `v4.1/magnet/status` responses so direct magnet resolution no longer fails with a JSON decoding error.
+  - Make `AllDebridUnlockDto.link` default to empty when omitted in `v4/link/unlock` responses.
+  - Route `AllDebrid` Torrentio/Peerflix magnets directly from the TV (same as Real-Debrid) instead of sending the API key through external Torrentio servers, avoiding AllDebrid datacenter IP blocks.
+
 ## [1.0.63] - 2026-12-01
 
 ### Improved
