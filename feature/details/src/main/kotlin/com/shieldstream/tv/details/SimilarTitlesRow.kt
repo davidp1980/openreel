@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
@@ -45,6 +46,7 @@ fun SimilarTitlesRow(
     mediaType: MediaType,
     itemId: String,
     onOpenItem: (CatalogItem) -> Unit,
+    enabled: Boolean = true,
     viewModel: SimilarTitlesViewModel = hiltViewModel(key = "similar_${mediaType.name}_$itemId"),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -56,8 +58,8 @@ fun SimilarTitlesRow(
     LaunchedEffect(mediaType, itemId) {
         if (loadRequested) viewModel.load(mediaType, itemId)
     }
-    LaunchedEffect(Unit) {
-        if (lastCardKey != null) cardRequester.requestFocusWithRetry()
+    LaunchedEffect(enabled) {
+        if (enabled && lastCardKey != null) cardRequester.requestFocusWithRetry()
     }
 
     Column(
@@ -93,6 +95,7 @@ fun SimilarTitlesRow(
                 TvButton(
                     text = localizedStringResource(StringsR.string.details_retry),
                     onClick = { viewModel.load(mediaType, itemId, force = true) },
+                    enabled = enabled,
                 )
             }
             is SimilarTitlesUiState.Content -> {
@@ -111,10 +114,12 @@ fun SimilarTitlesRow(
                         items(current.items, key = { it.key }) { item ->
                             CatalogPosterCard(
                                 item = item,
-                                onClick = { onOpenItem(item) },
+                                onClick = { if (enabled) onOpenItem(item) },
                                 onFocused = { lastCardKey = item.key },
                                 width = 120.dp,
-                                modifier = if (item.key == lastCardKey) Modifier.focusRequester(cardRequester) else Modifier,
+                                modifier = Modifier
+                                    .focusProperties { canFocus = enabled }
+                                    .then(if (item.key == lastCardKey) Modifier.focusRequester(cardRequester) else Modifier),
                             )
                         }
                     }

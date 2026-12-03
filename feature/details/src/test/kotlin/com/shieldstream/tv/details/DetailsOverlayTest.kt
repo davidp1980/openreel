@@ -21,6 +21,50 @@ class DetailsOverlayTest {
     }
 
     @Test
+    fun `back priority dismisses rating, actions, episode menu, overview, sources, then exits`() {
+        assertEquals(
+            DetailsBackAction.DISMISS_RATING,
+            detailsBackAction(
+                actionsOpen = true,
+                panelOpen = true,
+                ratingOpen = true,
+                episodeMenuOpen = true,
+                overviewOpen = true,
+            ),
+        )
+        assertEquals(
+            DetailsBackAction.DISMISS_ACTIONS,
+            detailsBackAction(
+                actionsOpen = true,
+                panelOpen = true,
+                ratingOpen = false,
+                episodeMenuOpen = true,
+                overviewOpen = true,
+            ),
+        )
+        assertEquals(
+            DetailsBackAction.DISMISS_EPISODE_MENU,
+            detailsBackAction(
+                actionsOpen = false,
+                panelOpen = true,
+                ratingOpen = false,
+                episodeMenuOpen = true,
+                overviewOpen = true,
+            ),
+        )
+        assertEquals(
+            DetailsBackAction.DISMISS_OVERVIEW,
+            detailsBackAction(
+                actionsOpen = false,
+                panelOpen = true,
+                ratingOpen = false,
+                episodeMenuOpen = false,
+                overviewOpen = true,
+            ),
+        )
+    }
+
+    @Test
     fun `sources and actions stay mutually exclusive`() {
         assertTrue(detailsSourcesVisible(panelOpen = true, actionsOpen = false))
         assertFalse(detailsSourcesVisible(panelOpen = true, actionsOpen = true))

@@ -1,7 +1,9 @@
 package com.shieldstream.tv.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -62,6 +65,7 @@ import com.shieldstream.tv.ui.component.LineIcons
 import com.shieldstream.tv.ui.component.ProvideMinimalScroll
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
+import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
@@ -78,11 +82,14 @@ fun AddonsScreen(
     val testStatus by viewModel.testStatus.collectAsStateWithLifecycle()
     val metadata by viewModel.metadata.collectAsStateWithLifecycle()
     var actionsFor by remember { mutableStateOf<StremioAddon?>(null) }
+    var lastAddonId by rememberSaveable { mutableStateOf<String?>(null) }
     val firstRequester = remember { FocusRequester() }
     LaunchedEffect(actionsFor, editor) {
         if (actionsFor != null || editor != null) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { firstRequester.requestFocus() }
+        firstRequester.requestFocusWithRetry()
+    }
+    BackHandler(enabled = editor == null) {
+        if (actionsFor != null) actionsFor = null else onBack()
     }
     Box(
         Modifier
@@ -120,13 +127,18 @@ fun AddonsScreen(
                         )
                     }
                 }
-                itemsIndexed(addons, key = { _, addon -> addon.id }) { index, addon ->
+                val activeAddonId = lastAddonId?.takeIf { id -> addons.any { it.id == id } } ?: addons.firstOrNull()?.id
+                itemsIndexed(addons, key = { _, addon -> addon.id }) { _, addon ->
                     AddonCard(
                         addon = addon,
                         testStatus = testStatus[addon.id],
                         metadata = metadata[addon.id],
-                        onClick = { actionsFor = addon },
-                        modifier = if (index == 0) Modifier.focusRequester(firstRequester) else Modifier,
+                        onClick = {
+                            lastAddonId = addon.id
+                            actionsFor = addon
+                        },
+                        onFocused = { lastAddonId = addon.id },
+                        modifier = if (addon.id == activeAddonId) Modifier.focusRequester(firstRequester) else Modifier,
                     )
                 }
                 item {
@@ -188,13 +200,17 @@ private fun AddonCard(
     metadata: StremioAddonMetadata? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .background(if (focused) AppColors.SurfaceFocused else AppColors.Surface, AppShapes.Control)
             .border(1.dp, if (focused) Color.White.copy(alpha = 0.7f) else Color.Transparent, AppShapes.Control)
             .tvClickable(onClick = onClick)
@@ -279,19 +295,22 @@ private fun AddonEditorDialog(
             runCatching { saveRequester.requestFocus() }
         }
     }
+    BackHandler(enabled = true) { if (!editor.busy) onClose() }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.94f))
-            .onBackKey(enabled = true, onBack = onClose),
+            .onBackKey(enabled = true) { if (!editor.busy) onClose() },
     ) {
         Column(
             Modifier
                 .width(720.dp)
                 .background(AppColors.Surface, AppShapes.Panel)
                 .border(1.dp, Color.White.copy(alpha = 0.1f), AppShapes.Panel)
-                .padding(36.dp),
+                .padding(36.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
         ) {
             Text(
                 text = localizedStringResource(

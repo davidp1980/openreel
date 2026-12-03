@@ -2,6 +2,7 @@ package com.shieldstream.tv.settings.phoneconfig
 
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +69,7 @@ fun PhoneConfigScreen(
         withFrameNanos { }
         runCatching { buttonRequester.requestFocus() }
     }
+    BackHandler(enabled = true, onBack = onDone)
 
     Box(
         Modifier

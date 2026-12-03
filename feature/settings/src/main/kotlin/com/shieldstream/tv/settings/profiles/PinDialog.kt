@@ -40,8 +40,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.shieldstream.tv.model.ProfilePin
 import com.shieldstream.tv.ui.component.AppIcons
+import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
-import kotlinx.coroutines.delay
 
 @Composable
 fun PinDialog(
@@ -54,10 +54,7 @@ fun PinDialog(
     var pin by remember { mutableStateOf("") }
     val firstKey = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        repeat(3) {
-            runCatching { firstKey.requestFocus() }
-            delay(100)
-        }
+        firstKey.requestFocusWithRetry()
     }
     LaunchedEffect(error) { if (error != null) pin = "" }
     fun type(d: Char) {

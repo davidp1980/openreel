@@ -2,6 +2,7 @@ package com.shieldstream.tv.home
 
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.strings.R as StringsR
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,7 @@ fun CategoryScreen(
 ) {
     LaunchedEffect(category, filter) { viewModel.load(category, filter) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    BackHandler(enabled = true, onBack = onBack)
     Box(Modifier.fillMaxSize().background(AppColors.Background).onBackKey(enabled = true) { onBack() }) {
         when (val s = state) {
             HomeUiState.Loading -> HomeSkeleton()

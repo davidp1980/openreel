@@ -41,8 +41,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.domain.AppUpdate
 import com.shieldstream.tv.domain.UpdateState
 import com.shieldstream.tv.ui.component.TvButton
+import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
-import kotlinx.coroutines.delay
 
 private val Panel = AppColors.Surface
 private val Muted = Color.White.copy(alpha = 0.6f)
@@ -182,10 +182,7 @@ private fun cleanNotes(raw: String): String = raw
 private fun Buttons(primary: String, onPrimary: () -> Unit, secondary: String? = null, onSecondary: () -> Unit = {}) {
     val requester = remember { FocusRequester() }
     LaunchedEffect(primary) {
-        repeat(3) {
-            runCatching { requester.requestFocus() }
-            delay(100)
-        }
+        requester.requestFocusWithRetry()
     }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         TvButton(text = primary, onClick = onPrimary, modifier = Modifier.focusRequester(requester))

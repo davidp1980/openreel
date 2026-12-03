@@ -74,14 +74,21 @@ fun AppNavHost(
     }
 
     NavHost(navController = navController, startDestination = start) {
-        composable("setup") {
+        composable("setup") { entry ->
             val toProfiles = {
-                navController.navigate("profiles") { popUpTo("setup") { inclusive = true } }
+                if (entry.isVisible()) {
+                    navController.navigate("profiles") {
+                        popUpTo("setup") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             }
             SetupScreen(
                 onFinish = toProfiles,
                 onExit = toProfiles,
-                onOpenPhone = { navController.navigate("phone_setup") },
+                onOpenPhone = {
+                    if (entry.isVisible()) navController.navigate("phone_setup") { launchSingleTop = true }
+                },
             )
         }
         composable("profiles") { entry ->
@@ -101,11 +108,13 @@ fun AppNavHost(
         composable("trakt_connect/{id}") { entry ->
             TraktConnectScreen(onDone = { if (entry.isVisible()) navController.popBackStack() })
         }
-        composable("setup_again") {
+        composable("setup_again") { entry ->
             SetupScreen(
-                onFinish = { navController.popBackStack() },
-                onExit = { navController.popBackStack() },
-                onOpenPhone = { navController.navigate("phone_setup_again") },
+                onFinish = { if (entry.isVisible()) navController.popBackStack() },
+                onExit = { if (entry.isVisible()) navController.popBackStack() },
+                onOpenPhone = {
+                    if (entry.isVisible()) navController.navigate("phone_setup_again") { launchSingleTop = true }
+                },
             )
         }
         composable("main") { entry ->
@@ -116,7 +125,9 @@ fun AppNavHost(
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
                 kidsProfile = active.kids,
-                onSwitchProfile = { if (entry.isVisible()) navController.navigate("profiles") },
+                onSwitchProfile = {
+                    if (entry.isVisible()) navController.navigate("profiles") { launchSingleTop = true }
+                },
                 onOpenItem = { item ->
                     if (entry.isVisible()) {
                         holder.selectItem(item)
@@ -147,7 +158,9 @@ fun AppNavHost(
                         navController.navigate("details")
                     }
                 },
-                onOpenSettings = { navController.navigate("settings") },
+                onOpenSettings = {
+                    if (entry.isVisible()) navController.navigate("settings") { launchSingleTop = true }
+                },
                 onPlayLive = { channels, index ->
                     val current = channels.getOrNull(index)
                     if (entry.isVisible() && current != null) {
@@ -200,15 +213,21 @@ fun AppNavHost(
                 },
             )
         }
-        composable("player") {
-            PlayerScreen(onBack = { navController.popBackStack() })
+        composable("player") { entry ->
+            PlayerScreen(onBack = { if (entry.isVisible()) navController.popBackStack() })
         }
-        composable("settings") {
+        composable("settings") { entry ->
             SettingsScreen(
-                onBack = { navController.popBackStack() },
-                onOpenSetup = { navController.navigate("setup_again") },
-                onOpenPhoneConfig = { navController.navigate("phone_config") },
-                onOpenAddons = { navController.navigate("addons") },
+                onBack = { if (entry.isVisible()) navController.popBackStack() },
+                onOpenSetup = {
+                    if (entry.isVisible()) navController.navigate("setup_again") { launchSingleTop = true }
+                },
+                onOpenPhoneConfig = {
+                    if (entry.isVisible()) navController.navigate("phone_config") { launchSingleTop = true }
+                },
+                onOpenAddons = {
+                    if (entry.isVisible()) navController.navigate("addons") { launchSingleTop = true }
+                },
             )
         }
         composable("addons") { entry ->
@@ -226,7 +245,10 @@ fun AppNavHost(
                     if (language != Lang.current) {
                         restartApp(context)
                     } else {
-                        navController.navigate("profiles") { popUpTo("setup") { inclusive = true } }
+                        navController.navigate("profiles") {
+                            popUpTo("setup") { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 },
             )

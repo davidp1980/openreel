@@ -83,7 +83,7 @@ fun EpisodeCenterScreen(
         val items = (state as? EpisodeCenterUiState.Content)?.available.orEmpty()
         val index = items.indexOfFirst { it.item.key == status.item.key }
         val neighbour = if (index < 0) null else items.getOrNull(index + 1) ?: items.getOrNull(index - 1)
-        lastCardKey = neighbour?.item?.key
+        lastCardKey = neighbour?.let { "avail_${it.item.key}" }
         cardToRestore = lastCardKey
         episodeMenu = null
     }
@@ -113,9 +113,11 @@ fun EpisodeCenterScreen(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 } else {
+                    val availableKeys = s.available.map { "avail_${it.item.key}" }
+                    val upcomingKeys = s.upcoming.map { "up_${it.item.key}" }
                     val activeCardKey = lastCardKey?.takeIf { key ->
-                        s.available.any { it.item.key == key } || s.upcoming.any { it.item.key == key }
-                    } ?: s.available.firstOrNull()?.item?.key ?: s.upcoming.firstOrNull()?.item?.key
+                        key in availableKeys || key in upcomingKeys
+                    } ?: availableKeys.firstOrNull() ?: upcomingKeys.firstOrNull()
                     LazyColumn(contentPadding = PaddingValues(bottom = 48.dp)) {
                         if (s.available.isNotEmpty()) {
                             item(key = "available_header") {
@@ -130,12 +132,13 @@ fun EpisodeCenterScreen(
                                         val episode = status.availableEpisodes.first()
                                         val episodeCode = episode.localizedCode()
                                         val label = remember(episode, episodeCode) { episodeLabel(episode, episodeCode) }
+                                        val cardKey = "avail_${status.item.key}"
                                         NewEpisodeCard(
                                             item = status.item,
                                             label = label,
                                             count = status.availableEpisodes.size,
                                             onClick = { onOpenEpisode(status.item, episode) },
-                                            onFocused = { lastCardKey = status.item.key },
+                                            onFocused = { lastCardKey = cardKey },
                                             onLongClick = {
                                                 episodeMenu = EpisodeMenu(
                                                     status = status,
@@ -144,7 +147,7 @@ fun EpisodeCenterScreen(
                                                     inMyList = viewModel.isInMyList(status.item),
                                                 )
                                             },
-                                            modifier = if (status.item.key == activeCardKey) Modifier.focusRequester(cardRequester) else Modifier,
+                                            modifier = if (cardKey == activeCardKey) Modifier.focusRequester(cardRequester) else Modifier,
                                         )
                                     }
                                 }
@@ -171,13 +174,14 @@ fun EpisodeCenterScreen(
                                         val episode = status.upcomingEpisode!!
                                         val episodeCode = episode.localizedCode()
                                         val label = remember(episode, episodeCode) { episodeLabel(episode, episodeCode) }
+                                        val cardKey = "up_${status.item.key}"
                                         NewEpisodeCard(
                                             item = status.item,
                                             label = label,
                                             count = 0,
                                             onClick = { onOpenEpisode(status.item, episode) },
-                                            onFocused = { lastCardKey = status.item.key },
-                                            modifier = if (status.item.key == activeCardKey) Modifier.focusRequester(cardRequester) else Modifier,
+                                            onFocused = { lastCardKey = cardKey },
+                                            modifier = if (cardKey == activeCardKey) Modifier.focusRequester(cardRequester) else Modifier,
                                         )
                                     }
                                 }

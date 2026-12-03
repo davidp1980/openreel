@@ -14,6 +14,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -129,13 +132,31 @@ private val WatchedCountColor = Color.White.copy(alpha = 0.75f)
 /** Cached bolt on a focused (white) row: a darker green keeps contrast. */
 private val CachedFocused = Color(0xFF0A8F3C)
 
-internal enum class DetailsBackAction { DISMISS_ACTIONS, DISMISS_SOURCES, EXIT_DETAILS }
+internal enum class DetailsBackAction {
+    DISMISS_RATING,
+    DISMISS_ACTIONS,
+    DISMISS_EPISODE_MENU,
+    DISMISS_OVERVIEW,
+    DISMISS_SOURCES,
+    EXIT_DETAILS,
+}
 
-internal fun detailsBackAction(actionsOpen: Boolean, panelOpen: Boolean): DetailsBackAction = when {
+internal fun detailsBackAction(
+    actionsOpen: Boolean,
+    panelOpen: Boolean,
+    ratingOpen: Boolean = false,
+    episodeMenuOpen: Boolean = false,
+    overviewOpen: Boolean = false,
+): DetailsBackAction = when {
+    ratingOpen -> DetailsBackAction.DISMISS_RATING
     actionsOpen -> DetailsBackAction.DISMISS_ACTIONS
+    episodeMenuOpen -> DetailsBackAction.DISMISS_EPISODE_MENU
+    overviewOpen -> DetailsBackAction.DISMISS_OVERVIEW
     panelOpen -> DetailsBackAction.DISMISS_SOURCES
     else -> DetailsBackAction.EXIT_DETAILS
 }
+
+private enum class DetailsFocusTarget { PLAY, OVERVIEW, SOURCES, MORE, EPISODE, CAST, SIMILAR }
 
 internal fun detailsSourcesVisible(panelOpen: Boolean, actionsOpen: Boolean): Boolean = panelOpen && !actionsOpen
 
@@ -184,6 +205,7 @@ fun DetailsScreen(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenHidden() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
+    BackHandler(enabled = state !is DetailsUiState.Content, onBack = onBack)
 
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
         when (val s = state) {
@@ -222,20 +244,38 @@ private fun DetailsContent(
     var overviewOpen by remember { mutableStateOf(false) }
     var ratingTarget by remember { mutableStateOf<TraktRatingTarget?>(null) }
     var episodeMenu by remember { mutableStateOf<Episode?>(null) }
-    BackHandler(enabled = actionsOpen || episodeMenu != null || overviewOpen || !panelOpen) {
-        when {
-            ratingTarget != null -> ratingTarget = null
-            episodeMenu != null -> episodeMenu = null
-            overviewOpen -> overviewOpen = false
-            else -> when (detailsBackAction(actionsOpen, panelOpen)) {
-                DetailsBackAction.DISMISS_ACTIONS -> actionsOpen = false
-                DetailsBackAction.DISMISS_SOURCES -> panelOpen = false
-                DetailsBackAction.EXIT_DETAILS -> onBack()
+    val handleBack: () -> Unit = {
+        when (
+            detailsBackAction(
+                actionsOpen = actionsOpen,
+                panelOpen = panelOpen,
+                ratingOpen = ratingTarget != null,
+                episodeMenuOpen = episodeMenu != null,
+                overviewOpen = overviewOpen,
+            )
+        ) {
+            DetailsBackAction.DISMISS_RATING -> ratingTarget = null
+            DetailsBackAction.DISMISS_ACTIONS -> {
+                ratingTarget = null
+                actionsOpen = false
             }
+            DetailsBackAction.DISMISS_EPISODE_MENU -> episodeMenu = null
+            DetailsBackAction.DISMISS_OVERVIEW -> overviewOpen = false
+            DetailsBackAction.DISMISS_SOURCES -> panelOpen = false
+            DetailsBackAction.EXIT_DETAILS -> onBack()
         }
     }
+    BackHandler(enabled = true, onBack = handleBack)
 
     val playRequester = remember { FocusRequester() }
+    val overviewRequester = remember { FocusRequester() }
+    val sourcesButtonRequester = remember { FocusRequester() }
+    val moreButtonRequester = remember { FocusRequester() }
+    val episodeRequester = remember { FocusRequester() }
+    val castRequester = remember { FocusRequester() }
+    var focusReturn by rememberSaveable { mutableStateOf(DetailsFocusTarget.PLAY) }
+    var lastEpisodeKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastActorId by rememberSaveable { mutableStateOf<Int?>(null) }
     var skipPlayFocus by remember { mutableStateOf(viewModel.consumeSimilarFocusRestore()) }
     var resumeTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
@@ -252,7 +292,18 @@ private fun DetailsContent(
                 overviewOpen = overviewOpen,
             )
         ) {
-            playRequester.requestFocusWithRetry()
+            val restored = when (focusReturn) {
+                DetailsFocusTarget.PLAY -> playRequester.requestFocusWithRetry()
+                DetailsFocusTarget.OVERVIEW -> overviewRequester.requestFocusWithRetry()
+                DetailsFocusTarget.SOURCES -> sourcesButtonRequester.requestFocusWithRetry()
+                DetailsFocusTarget.MORE -> moreButtonRequester.requestFocusWithRetry()
+                DetailsFocusTarget.EPISODE -> episodeRequester.requestFocusWithRetry()
+                DetailsFocusTarget.CAST -> castRequester.requestFocusWithRetry()
+                DetailsFocusTarget.SIMILAR -> true
+            }
+            if (!restored && focusReturn != DetailsFocusTarget.PLAY) {
+                playRequester.requestFocusWithRetry()
+            }
         }
     }
 
@@ -261,7 +312,7 @@ private fun DetailsContent(
     val scrollScope = rememberCoroutineScope()
     val interactive = !panelOpen && !actionsOpen && episodeMenu == null && !overviewOpen
 
-    Box(Modifier.fillMaxSize().onBackKey(enabled = panelOpen && !actionsOpen && !overviewOpen) { panelOpen = false }) {
+    Box(Modifier.fillMaxSize().onBackKey(enabled = true, onBack = handleBack)) {
         // Scrims are baked into the bitmap. As two full-screen gradients over the image they cost
         // ~22 ms of GPU time per frame on the Nokia 8010 (median frame 48 ms vs 20 ms baked).
         (item.backdropUrl ?: item.posterUrl)?.let { url ->
@@ -280,14 +331,30 @@ private fun DetailsContent(
                 state = state,
                 interactive = interactive,
                 playRequester = playRequester,
-                onPlay = { viewModel.play() },
-                onPlayFromStart = { viewModel.play(fromStart = true) },
+                overviewRequester = overviewRequester,
+                sourcesButtonRequester = sourcesButtonRequester,
+                moreButtonRequester = moreButtonRequester,
+                onPlay = {
+                    focusReturn = DetailsFocusTarget.PLAY
+                    viewModel.play()
+                },
+                onPlayFromStart = {
+                    focusReturn = DetailsFocusTarget.PLAY
+                    viewModel.play(fromStart = true)
+                },
                 onOpenSources = {
+                    focusReturn = DetailsFocusTarget.SOURCES
                     viewModel.ensureSources()
                     panelOpen = true
                 },
-                onOpenActions = { actionsOpen = true },
-                onOpenOverview = { overviewOpen = true },
+                onOpenActions = {
+                    focusReturn = DetailsFocusTarget.MORE
+                    actionsOpen = true
+                },
+                onOpenOverview = {
+                    focusReturn = DetailsFocusTarget.OVERVIEW
+                    overviewOpen = true
+                },
                 onScrollToTop = { scrollScope.launch { scrollState.scrollTo(0) } },
                 modifier = Modifier.padding(start = 56.dp, end = 56.dp),
             )
@@ -297,9 +364,18 @@ private fun DetailsContent(
                 SeasonsAndEpisodes(
                     state = state,
                     interactive = interactive,
+                    targetEpisodeKey = lastEpisodeKey,
+                    episodeRequester = episodeRequester,
                     onSeason = { viewModel.selectSeason(it) },
-                    onEpisode = { viewModel.playEpisode(it) },
-                    onEpisodeLongPress = { episodeMenu = it },
+                    onEpisode = {
+                        focusReturn = DetailsFocusTarget.PLAY
+                        viewModel.playEpisode(it)
+                    },
+                    onEpisodeLongPress = {
+                        focusReturn = DetailsFocusTarget.EPISODE
+                        lastEpisodeKey = "${it.season}_${it.number}"
+                        episodeMenu = it
+                    },
                 )
             }
 
@@ -309,14 +385,22 @@ private fun DetailsContent(
                     CastRow(
                         cast = state.details.cast,
                         interactive = interactive,
-                        onOpenActor = onOpenActor,
+                        targetActorId = lastActorId,
+                        castRequester = castRequester,
+                        onOpenActor = { actorId ->
+                            focusReturn = DetailsFocusTarget.CAST
+                            lastActorId = actorId
+                            onOpenActor(actorId)
+                        },
                     )
                 }
                 Spacer(Modifier.height(20.dp))
                 SimilarTitlesRow(
                     mediaType = item.type,
                     itemId = item.id,
+                    enabled = interactive,
                     onOpenItem = { related ->
+                        focusReturn = DetailsFocusTarget.SIMILAR
                         viewModel.rememberSimilarFocus(related.key)
                         onOpenItem(related)
                     },
@@ -420,6 +504,8 @@ private fun DetailsContent(
 private fun CastRow(
     cast: List<CastMember>,
     interactive: Boolean,
+    targetActorId: Int?,
+    castRequester: FocusRequester,
     onOpenActor: (Int) -> Unit,
 ) {
     Text(
@@ -437,21 +523,28 @@ private fun CastRow(
                 actor = actor,
                 enabled = interactive,
                 onClick = { onOpenActor(actor.id) },
+                modifier = if (actor.id == targetActorId) Modifier.focusRequester(castRequester) else Modifier,
             )
         }
     }
 }
 
 @Composable
-private fun ActorCard(actor: CastMember, enabled: Boolean, onClick: () -> Unit) {
+private fun ActorCard(
+    actor: CastMember,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var focused by remember { mutableStateOf(false) }
     val scale = rememberCardFocusScale(focused)
     val foreground = if (focused) Color.Black else Color.White
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .zIndex(if (focused) 1f else 0f)
             .width(120.dp)
+            .focusProperties { canFocus = enabled }
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(enabled = enabled, onClick = onClick)
             .graphicsLayer {
@@ -495,6 +588,9 @@ private fun InfoBlock(
     state: DetailsUiState.Content,
     interactive: Boolean,
     playRequester: FocusRequester,
+    overviewRequester: FocusRequester,
+    sourcesButtonRequester: FocusRequester,
+    moreButtonRequester: FocusRequester,
     onPlay: () -> Unit,
     onPlayFromStart: () -> Unit,
     onOpenSources: () -> Unit,
@@ -508,7 +604,6 @@ private fun InfoBlock(
     val previewMaxLines = if (state.isSeries) 3 else 4
     var truncated by remember(overview, previewMaxLines) { mutableStateOf(false) }
     var overviewFocused by remember { mutableStateOf(false) }
-    val overviewRequester = remember { FocusRequester() }
     Column(
         modifier.widthIn(max = 600.dp),
     ) {
@@ -650,12 +745,14 @@ private fun InfoBlock(
                 icon = AppIcons.List,
                 onClick = onOpenSources,
                 enabled = interactive,
+                modifier = Modifier.focusRequester(sourcesButtonRequester),
             )
             if (detailsMoreVisible(state.pendingPlay)) {
                 TvButton(
                     text = localizedStringResource(StringsR.string.details_more),
                     onClick = onOpenActions,
                     enabled = interactive,
+                    modifier = Modifier.focusRequester(moreButtonRequester),
                 )
             }
         }
@@ -693,6 +790,7 @@ private fun OverviewDialog(
     LaunchedEffect(Unit) {
         closeRequester.requestFocusWithRetry()
     }
+    BackHandler(enabled = true, onBack = onDismiss)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -708,7 +806,9 @@ private fun OverviewDialog(
                 .clip(AppShapes.Control)
                 .background(AppColors.BackgroundRaised)
                 .border(1.dp, Color.White.copy(alpha = 0.14f), AppShapes.Control)
-                .padding(28.dp),
+                .padding(28.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
         ) {
             Text(
                 text = title,
@@ -1238,6 +1338,8 @@ private fun SourcesStatus(state: DetailsUiState.Content) {
 private fun SeasonsAndEpisodes(
     state: DetailsUiState.Content,
     interactive: Boolean,
+    targetEpisodeKey: String?,
+    episodeRequester: FocusRequester,
     onSeason: (Int) -> Unit,
     onEpisode: (Episode) -> Unit,
     onEpisodeLongPress: (Episode) -> Unit,
@@ -1313,6 +1415,7 @@ private fun SeasonsAndEpisodes(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     items(eps.episodes, key = { "${it.season}_${it.number}" }) { ep ->
+                        val epKey = "${ep.season}_${ep.number}"
                         EpisodeCard(
                             episode = ep,
                             progress = state.progressOf(ep),
@@ -1321,6 +1424,7 @@ private fun SeasonsAndEpisodes(
                             enabled = interactive,
                             onClick = { onEpisode(ep) },
                             onLongClick = { onEpisodeLongPress(ep) },
+                            modifier = if (epKey == targetEpisodeKey) Modifier.focusRequester(episodeRequester) else Modifier,
                         )
                     }
                 }
@@ -1364,6 +1468,7 @@ private fun EpisodeCard(
     enabled: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale = rememberCardFocusScale(focused)
@@ -1379,12 +1484,13 @@ private fun EpisodeCard(
             },
     ) {
         Box(
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(shape)
                 .background(AppColors.Placeholder)
                 .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
+                .focusProperties { canFocus = enabled }
                 .onFocusChanged { focused = it.isFocused }
                 .then(if (enabled) Modifier.tvClickable(onLongClick = onLongClick, onClick = onClick) else Modifier.tvClickable(enabled = false) {}),
         ) {
@@ -1496,6 +1602,7 @@ private fun SourcesPanel(
     isBlocked: (StreamSource) -> Boolean,
 ) {
     val firstRequester = remember { FocusRequester() }
+    val fallbackRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val allSources = (state.sources as? SourcesState.Ready)?.sources.orEmpty()
     var showAll by remember { mutableStateOf(false) }
@@ -1520,10 +1627,14 @@ private fun SourcesPanel(
         if (selectedProvider != null && selectedProvider !in providers) selectedProvider = null
     }
     LaunchedEffect(activeProvider, sortOrder, displayedSources.isNotEmpty()) {
-        if (!initialFocused && displayedSources.isNotEmpty()) {
-            initialFocused = true
-            listState.scrollToItem(0)
-            firstRequester.requestFocusWithRetry()
+        if (displayedSources.isNotEmpty()) {
+            if (!initialFocused) {
+                initialFocused = true
+                listState.scrollToItem(0)
+                firstRequester.requestFocusWithRetry()
+            }
+        } else {
+            fallbackRequester.requestFocusWithRetry()
         }
     }
 
@@ -1534,7 +1645,9 @@ private fun SourcesPanel(
                 .fillMaxHeight()
                 .width(520.dp)
                 .background(AppColors.BackgroundRaised.copy(alpha = 0.95f))
-                .padding(top = 32.dp, start = 24.dp, end = 24.dp),
+                .padding(top = 32.dp, start = 24.dp, end = 24.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -1592,19 +1705,43 @@ private fun SourcesPanel(
             }
             Spacer(Modifier.height(16.dp))
             when (val s = state.sources) {
-                SourcesState.Idle -> Text(localizedStringResource(StringsR.string.details_pick_an_episode_first), color = Grey)
-                SourcesState.Loading -> Text(localizedStringResource(StringsR.string.details_finding_sources), color = Grey)
-                is SourcesState.Error -> Text(s.message, color = Grey)
+                SourcesState.Idle -> Box(
+                    Modifier
+                        .focusRequester(fallbackRequester)
+                        .focusable(),
+                ) {
+                    Text(localizedStringResource(StringsR.string.details_pick_an_episode_first), color = Grey)
+                }
+                SourcesState.Loading -> Box(
+                    Modifier
+                        .focusRequester(fallbackRequester)
+                        .focusable(),
+                ) {
+                    Text(localizedStringResource(StringsR.string.details_finding_sources), color = Grey)
+                }
+                is SourcesState.Error -> Box(
+                    Modifier
+                        .focusRequester(fallbackRequester)
+                        .focusable(),
+                ) {
+                    Text(s.message, color = Grey)
+                }
                 is SourcesState.Ready -> if (displayedSources.isEmpty() && visibleUnavailable.isEmpty()) {
-                    Text(
-                        when {
-                            spanishOnly -> localizedStringResource(StringsR.string.details_no_spanish_sources_available_for_this_profile)
-                            !showAll && allSources.isNotEmpty() && displayedSources.isEmpty() ->
-                                localizedStringResource(StringsR.string.details_no_sources_match_exclusions)
-                            else -> localizedStringResource(StringsR.string.details_no_sources)
-                        },
-                        color = Grey,
-                    )
+                    Box(
+                        Modifier
+                            .focusRequester(fallbackRequester)
+                            .focusable(),
+                    ) {
+                        Text(
+                            when {
+                                spanishOnly -> localizedStringResource(StringsR.string.details_no_spanish_sources_available_for_this_profile)
+                                !showAll && allSources.isNotEmpty() && displayedSources.isEmpty() ->
+                                    localizedStringResource(StringsR.string.details_no_sources_match_exclusions)
+                                else -> localizedStringResource(StringsR.string.details_no_sources)
+                            },
+                            color = Grey,
+                        )
+                    }
                 } else {
                     LazyColumn(
                         state = listState,

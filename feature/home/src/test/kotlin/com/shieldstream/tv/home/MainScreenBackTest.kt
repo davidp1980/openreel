@@ -31,4 +31,68 @@ class MainScreenBackTest {
         assertFalse(shouldRequestExit(categoryOpen = true, navFocused = true))
         assertFalse(shouldRequestExit(categoryOpen = true, navFocused = false))
     }
+
+    @Test
+    fun `main back action follows dismiss, category, nav, home tab, exit priority`() {
+        assertEquals(
+            MainBackAction.DISMISS_EXIT_DIALOG,
+            mainBackAction(
+                categoryOpen = true,
+                showExitConfirmation = true,
+                navFocused = false,
+                navFocusable = true,
+                tab = NavTab.SEARCH,
+            ),
+        )
+        assertEquals(
+            MainBackAction.CLOSE_CATEGORY,
+            mainBackAction(
+                categoryOpen = true,
+                showExitConfirmation = false,
+                navFocused = false,
+                navFocusable = true,
+                tab = NavTab.MOVIES,
+            ),
+        )
+        assertEquals(
+            MainBackAction.FOCUS_NAV,
+            mainBackAction(
+                categoryOpen = false,
+                showExitConfirmation = false,
+                navFocused = false,
+                navFocusable = true,
+                tab = NavTab.SEARCH,
+            ),
+        )
+        assertEquals(
+            MainBackAction.RETURN_HOME_TAB,
+            mainBackAction(
+                categoryOpen = false,
+                showExitConfirmation = false,
+                navFocused = true,
+                navFocusable = true,
+                tab = NavTab.MY_LIST,
+            ),
+        )
+        assertEquals(
+            MainBackAction.REQUEST_EXIT,
+            mainBackAction(
+                categoryOpen = false,
+                showExitConfirmation = false,
+                navFocused = true,
+                navFocusable = true,
+                tab = NavTab.HOME,
+            ),
+        )
+        assertEquals(
+            MainBackAction.REQUEST_EXIT,
+            mainBackAction(
+                categoryOpen = false,
+                showExitConfirmation = false,
+                navFocused = false,
+                navFocusable = false,
+                tab = NavTab.HOME,
+            ),
+        )
+    }
 }

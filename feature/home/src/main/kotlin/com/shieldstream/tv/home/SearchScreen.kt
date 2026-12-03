@@ -4,6 +4,7 @@ import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -86,10 +87,11 @@ fun SearchScreen(
     val layoutKey = remember { FocusRequester() }
     val cardRequester = remember { FocusRequester() }
     var lastCardKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastFocusInResults by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (preferNavFocus) return@LaunchedEffect
         withFrameNanos { }
-        val backOnCard = lastCardKey != null && run {
+        val backOnCard = lastFocusInResults && lastCardKey != null && run {
             repeat(4) {
                 if (runCatching { cardRequester.requestFocus() }.isSuccess) return@run true
                 delay(60)
@@ -118,6 +120,7 @@ fun SearchScreen(
         systemKeyboard = false
         runCatching { layoutKey.requestFocus() }
     }
+    BackHandler(enabled = systemKeyboard) { closeSystemKeyboard() }
 
     Row(
         Modifier
@@ -125,7 +128,8 @@ fun SearchScreen(
             .background(AppColors.Background)
             .focusProperties {
                 onEnter = {
-                    val focusedCard = lastCardKey != null && runCatching { cardRequester.requestFocus() }.getOrDefault(false)
+                    val focusedCard = lastFocusInResults && lastCardKey != null &&
+                        runCatching { cardRequester.requestFocus() }.getOrDefault(false)
                     if (!focusedCard) runCatching { firstKey.requestFocus() }
                 }
             }
@@ -194,6 +198,7 @@ fun SearchScreen(
                 onClear = viewModel::clear,
                 onToggleLayout = viewModel::toggleKeyboardLayout,
                 onSystemKeyboard = { systemKeyboard = true },
+                onKeyFocused = { lastFocusInResults = false },
             )
         }
 
@@ -227,7 +232,10 @@ fun SearchScreen(
                     PosterCard(
                         item = item,
                         onClick = { onItemClick(item) },
-                        onFocused = { lastCardKey = item.key },
+                        onFocused = {
+                            lastCardKey = item.key
+                            lastFocusInResults = true
+                        },
                         width = 118.dp,
                         modifier = if (item.key == lastCardKey) Modifier.focusRequester(cardRequester) else Modifier,
                     )
@@ -247,6 +255,7 @@ private fun OnScreenKeyboard(
     onClear: () -> Unit,
     onToggleLayout: () -> Unit,
     onSystemKeyboard: () -> Unit,
+    onKeyFocused: () -> Unit,
 ) {
     var toggled by remember { mutableStateOf(false) }
     LaunchedEffect(qwerty) {
@@ -263,20 +272,20 @@ private fun OnScreenKeyboard(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 rowKeys.forEachIndexed { colIndex, c ->
                     val mod = if (rowIndex == 0 && colIndex == 0) Modifier.focusRequester(firstKeyRequester) else Modifier
-                    KeyButton(width = keyWidth, onClick = { onChar(c) }, modifier = mod) {
+                    KeyButton(width = keyWidth, onClick = { onChar(c) }, onFocused = onKeyFocused, modifier = mod) {
                         Text(c.uppercase(), style = MaterialTheme.typography.titleMedium, color = it)
                     }
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            KeyButton(width = fullWidth - 42.dp - 88.dp - 8.dp, onClick = { onChar(' ') }) {
+            KeyButton(width = fullWidth - 42.dp - 88.dp - 8.dp, onClick = { onChar(' ') }, onFocused = onKeyFocused) {
                 Text(localizedStringResource(StringsR.string.home_space), style = MaterialTheme.typography.bodyMedium, color = it)
             }
-            KeyButton(width = 42.dp, onClick = onBackspace) {
+            KeyButton(width = 42.dp, onClick = onBackspace, onFocused = onKeyFocused) {
                 Icon(AppIcons.Backspace, contentDescription = localizedStringResource(StringsR.string.home_clear), tint = it, modifier = Modifier.size(20.dp))
             }
-            KeyButton(width = 88.dp, onClick = onClear) {
+            KeyButton(width = 88.dp, onClick = onClear, onFocused = onKeyFocused) {
                 Text(localizedStringResource(StringsR.string.home_clear), style = MaterialTheme.typography.bodyMedium, color = it)
             }
         }
@@ -287,11 +296,12 @@ private fun OnScreenKeyboard(
                     toggled = true
                     onToggleLayout()
                 },
+                onFocused = onKeyFocused,
                 modifier = Modifier.focusRequester(layoutKeyRequester),
             ) {
                 Text(if (qwerty) "ABC" else "QWERTY", style = MaterialTheme.typography.bodyMedium, color = it)
             }
-            KeyButton(width = fullWidth - 88.dp - 4.dp, onClick = onSystemKeyboard) {
+            KeyButton(width = fullWidth - 88.dp - 4.dp, onClick = onSystemKeyboard, onFocused = onKeyFocused) {
                 Text(localizedStringResource(StringsR.string.home_system_keyboard), style = MaterialTheme.typography.bodyMedium, color = it, maxLines = 1)
             }
         }
@@ -303,6 +313,7 @@ private fun KeyButton(
     width: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
     content: @Composable (Color) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -310,7 +321,10 @@ private fun KeyButton(
         modifier = modifier
             .width(width)
             .height(40.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .clip(AppShapes.Control)
             .background(if (focused) Color.White else AppColors.Surface)
             .then(if (focused) Modifier else Modifier.border(1.dp, Color(0xFF2C2C30), AppShapes.Control))

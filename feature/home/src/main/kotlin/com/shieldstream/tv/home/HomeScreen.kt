@@ -6,6 +6,7 @@ import com.shieldstream.tv.ui.theme.AppSpacing
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.model.Lang
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -414,6 +416,12 @@ private fun CatalogFeed(
     var continueMenu by remember { mutableStateOf<ItemMenu?>(null) }
     var myListMenu by remember { mutableStateOf<ItemMenu?>(null) }
     var upNextMenu by remember { mutableStateOf<UpNextMenu?>(null) }
+    var menuRestoreTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(menuRestoreTick) {
+        if (menuRestoreTick > 0) {
+            restoreRequester.requestFocusWithRetry()
+        }
+    }
 
     var hero by remember {
         mutableStateOf(Snapshot.withoutReadObservation { findByKey(rows, restoreKey) ?: defaultHero(rows) })
@@ -526,9 +534,18 @@ private fun CatalogFeed(
             val topZone = initialHomeZone(hasFeatured = hasBillboard)
             focusZoneHolder.zone = topZone
             activeZone = topZone
-            parkingFocus = false
-            scrollScope.launch { listState.scrollToItem(0, 0) }
-            onBackToNav?.invoke()
+            if (hasBillboard && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
+                parkingFocus = true
+                transitionJob = scrollScope.launch {
+                    runCatching { parkingRequester.requestFocus() }
+                    listState.scrollToItem(0, 0)
+                    onBackToNav?.invoke()
+                    parkingFocus = false
+                }
+            } else {
+                parkingFocus = false
+                onBackToNav?.invoke()
+            }
         }
 
         LaunchedEffect(Unit) {
@@ -560,6 +577,13 @@ private fun CatalogFeed(
             pendingFocus = null
         }
 
+        BackHandler(
+            enabled = continueMenu == null && myListMenu == null && upNextMenu == null &&
+                (onBack != null || (onBackToNav != null && activeZone == HomeFocusZone.ROWS)),
+        ) {
+            if (onBack != null) onBack() else exitRowsToTopNav()
+        }
+
         Box(
             Modifier
                 .fillMaxSize()
@@ -569,7 +593,10 @@ private fun CatalogFeed(
                         if (continueMenu == null && myListMenu == null && upNextMenu == null) {
                             when (activeZone) {
                                 HomeFocusZone.HERO -> if (featured.isNotEmpty()) runCatching { heroRequester.requestFocus() }
-                                HomeFocusZone.ROWS -> if (rows.isNotEmpty()) runCatching { restoreRequester.requestFocus() }
+                                HomeFocusZone.ROWS -> if (rows.isNotEmpty()) {
+                                    restoreKey = validKey(savedFocus.value)
+                                    runCatching { restoreRequester.requestFocus() }
+                                }
                             }
                         }
                     }
@@ -770,7 +797,13 @@ private fun CatalogFeed(
                             onRemoveContinue(menu.item)
                             continueMenu = null
                         },
-                        onCancel = { continueMenu = null },
+                        onCancel = {
+                            val key = keyOf(menu.row, menu.virtual)
+                            restoreKey = key
+                            savedFocus.value = key
+                            continueMenu = null
+                            menuRestoreTick++
+                        },
                     )
                 }
                 myListMenu?.let { menu ->
@@ -785,7 +818,13 @@ private fun CatalogFeed(
                             onRemoveMyList(menu.item)
                             myListMenu = null
                         },
-                        onCancel = { myListMenu = null },
+                        onCancel = {
+                            val key = keyOf(menu.row, menu.virtual)
+                            restoreKey = key
+                            savedFocus.value = key
+                            myListMenu = null
+                            menuRestoreTick++
+                        },
                     )
                 }
                 upNextMenu?.let { menu ->
@@ -809,7 +848,13 @@ private fun CatalogFeed(
                             onRemoveUpNext?.invoke(menu.item, menu.episode)
                             upNextMenu = null
                         },
-                        onCancel = { upNextMenu = null },
+                        onCancel = {
+                            val key = keyOf(menu.row, menu.virtual)
+                            restoreKey = key
+                            savedFocus.value = key
+                            upNextMenu = null
+                            menuRestoreTick++
+                        },
                     )
                 }
             }

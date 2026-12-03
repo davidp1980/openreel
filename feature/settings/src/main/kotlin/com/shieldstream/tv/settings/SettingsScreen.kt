@@ -14,6 +14,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -34,6 +35,7 @@ import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitleColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +67,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -94,6 +97,7 @@ import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.ui.component.ProvideMinimalScroll
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
+import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.DisplayFont
 
@@ -126,6 +130,7 @@ fun SettingsScreen(
     val matchContentFrameRate by viewModel.matchContentFrameRate.collectAsStateWithLifecycle()
     val dialogueBoost by viewModel.dialogueBoost.collectAsStateWithLifecycle()
     val ithilUnlockedMessage = localizedStringResource(StringsR.string.settings_ithil_unlocked)
+    BackHandler(enabled = ready?.editor == null, onBack = onBack)
     Box(
         Modifier
             .fillMaxSize()
@@ -226,15 +231,27 @@ private fun SettingsList(
 ) {
     val requesters = remember { ApiService.entries.associateWith { FocusRequester() } }
     val debridRequester = remember { FocusRequester() }
-    var lastEdited by rememberSaveable { mutableStateOf<ApiService?>(null) }
+    val phoneConfigRequester = remember { FocusRequester() }
+    val setupGuideRequester = remember { FocusRequester() }
+    var lastTargetKey by rememberSaveable { mutableStateOf("debrid") }
     var subtitleAppearanceExpanded by rememberSaveable { mutableStateOf(false) }
     var qualityExclusionsExpanded by rememberSaveable { mutableStateOf(false) }
     var videoExclusionsExpanded by rememberSaveable { mutableStateOf(false) }
     var audioExclusionsExpanded by rememberSaveable { mutableStateOf(false) }
+    val targetRequester = when {
+        lastTargetKey == "phone_config" -> phoneConfigRequester
+        lastTargetKey == "setup_guide" -> setupGuideRequester
+        lastTargetKey.startsWith("service:") -> {
+            val serviceName = lastTargetKey.removePrefix("service:")
+            ApiService.entries.firstOrNull { it.name == serviceName }?.let { requesters[it] } ?: debridRequester
+        }
+        else -> debridRequester
+    }
     LaunchedEffect(state.editor == null) {
         if (state.editor == null) {
-            withFrameNanos { }
-            runCatching { (lastEdited?.let { requesters.getValue(it) } ?: debridRequester).requestFocus() }
+            if (!targetRequester.requestFocusWithRetry() && targetRequester != debridRequester) {
+                debridRequester.requestFocusWithRetry()
+            }
         }
     }
     val debridUi = state.services.first { it.service == state.debrid.apiService }
@@ -270,7 +287,7 @@ private fun SettingsList(
                 ServiceCard(
                     ui = debridUi,
                     onClick = {
-                        lastEdited = debridUi.service
+                        lastTargetKey = "service:${debridUi.service.name}"
                         onEditKey(debridUi.service)
                     },
                     modifier = Modifier.focusRequester(requesters.getValue(debridUi.service)),
@@ -293,7 +310,7 @@ private fun SettingsList(
                 ServiceCard(
                     ui = ui,
                     onClick = {
-                        lastEdited = ui.service
+                        lastTargetKey = "service:${ui.service.name}"
                         onEditKey(ui.service)
                     },
                     modifier = Modifier.focusRequester(requesters.getValue(ui.service)),
@@ -543,8 +560,24 @@ private fun SettingsList(
             item { SectionTitle(localizedStringResource(StringsR.string.settings_about)) }
             item { AboutCard(onClick = onAboutClick) }
             item { UpdateCard() }
-            item { PhoneConfigCard(onClick = onOpenPhoneConfig) }
-            item { SetupGuideCard(onClick = onOpenSetup) }
+            item {
+                PhoneConfigCard(
+                    onClick = {
+                        lastTargetKey = "phone_config"
+                        onOpenPhoneConfig()
+                    },
+                    modifier = Modifier.focusRequester(phoneConfigRequester),
+                )
+            }
+            item {
+                SetupGuideCard(
+                    onClick = {
+                        lastTargetKey = "setup_guide"
+                        onOpenSetup()
+                    },
+                    modifier = Modifier.focusRequester(setupGuideRequester),
+                )
+            }
         }
     }
 }
@@ -755,8 +788,8 @@ private fun StatusPill(status: ServiceStatus) {
 }
 
 @Composable
-private fun PhoneConfigCard(onClick: () -> Unit) {
-    FocusCard(onClick = onClick) { focused ->
+private fun PhoneConfigCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FocusCard(modifier = modifier, onClick = onClick) { focused ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -780,8 +813,8 @@ private fun PhoneConfigCard(onClick: () -> Unit) {
 }
 
 @Composable
-private fun SetupGuideCard(onClick: () -> Unit) {
-    FocusCard(onClick = onClick) { focused ->
+private fun SetupGuideCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FocusCard(modifier = modifier, onClick = onClick) { focused ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1740,19 +1773,22 @@ private fun KeyEditorDialog(
             runCatching { saveRequester.requestFocus() }
         }
     }
+    BackHandler(enabled = true) { if (!editor.busy) onClose() }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.75f))
-            .onBackKey(enabled = true) { onClose() },
+            .onBackKey(enabled = true) { if (!editor.busy) onClose() },
     ) {
         Column(
             Modifier
                 .width(if (editor.service == ApiService.ALLDEBRID) 1040.dp else 720.dp)
                 .background(AppColors.Surface, AppShapes.Panel)
                 .border(1.dp, Color.White.copy(alpha = 0.1f), AppShapes.Panel)
-                .padding(36.dp),
+                .padding(36.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ServiceLogo(editor.service)

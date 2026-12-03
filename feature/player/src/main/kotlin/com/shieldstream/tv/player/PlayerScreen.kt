@@ -143,16 +143,11 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(Unit) { viewModel.start() }
-    BackHandler(onBack = onBack)
 
     var tracksOpen by remember { mutableStateOf(false) }
     var syncOpen by remember { mutableStateOf(false) }
     var channelListOpen by remember { mutableStateOf(false) }
     var liveActionsOpen by remember { mutableStateOf(false) }
-    BackHandler(enabled = liveActionsOpen) { liveActionsOpen = false }
-    BackHandler(enabled = tracksOpen) { tracksOpen = false }
-    BackHandler(enabled = syncOpen) { syncOpen = false }
-    BackHandler(enabled = channelListOpen) { channelListOpen = false }
     LaunchedEffect(activeExternal) { if (activeExternal == null) syncOpen = false }
 
     LaunchedEffect(externalSubs) {
@@ -552,22 +547,42 @@ fun PlayerScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppColors.Background)
-            .onBackKey(enabled = scrubMs != null) {
+    val handlePlayerBack: () -> Unit = {
+        when (
+            playerBackAction(
+                scrubbing = scrubMs != null,
+                channelListOpen = channelListOpen,
+                tracksOpen = tracksOpen,
+                syncOpen = syncOpen,
+                liveActionsOpen = liveActionsOpen,
+                nextUpShowing = nextUp is NextUpUiState.Showing,
+                controlsVisible = controlsVisible,
+                isLive = isLive || playback.isCurrentLive,
+                isPlaying = playback.isPlaying,
+                hasPlayer = player != null && state == PlayerUiState.Playing,
+            )
+        ) {
+            PlayerBackAction.CANCEL_SCRUB -> {
                 scrubMs = null
                 if (resumeAfterScrub) player?.play()
                 showControls()
             }
-            .onBackKey(enabled = channelListOpen) { channelListOpen = false }
-            .onBackKey(enabled = liveActionsOpen && !channelListOpen && !tracksOpen) { liveActionsOpen = false }
-            .onBackKey(enabled = tracksOpen) { tracksOpen = false }
-            .onBackKey(enabled = syncOpen) { syncOpen = false }
-            .onBackKey(enabled = nextUp is NextUpUiState.Showing && !tracksOpen && !syncOpen && scrubMs == null) {
-                viewModel.dismissNextUp()
-            }
+            PlayerBackAction.CLOSE_CHANNEL_LIST -> channelListOpen = false
+            PlayerBackAction.CLOSE_TRACKS -> tracksOpen = false
+            PlayerBackAction.CLOSE_SYNC -> syncOpen = false
+            PlayerBackAction.CLOSE_LIVE_ACTIONS -> liveActionsOpen = false
+            PlayerBackAction.DISMISS_NEXT_UP -> viewModel.dismissNextUp()
+            PlayerBackAction.HIDE_CONTROLS -> controlsVisible = false
+            PlayerBackAction.EXIT_PLAYER -> onBack()
+        }
+    }
+    BackHandler(enabled = true, onBack = handlePlayerBack)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.Background)
+            .onBackKey(enabled = true, onBack = handlePlayerBack)
             .focusProperties { canFocus = !tracksOpen && !channelListOpen && !liveActionsOpen }
             .focusRequester(focusRequester)
             .onKeyEvent(::handleKey)
@@ -818,6 +833,39 @@ fun PlayerScreen(
 private const val NEXT_FILL_SECONDS = 10
 private const val SKIP_VISIBLE_MS = 10_000L
 private const val LIVE_EDGE_TOLERANCE_MS = 15_000L
+
+internal enum class PlayerBackAction {
+    CANCEL_SCRUB,
+    CLOSE_CHANNEL_LIST,
+    CLOSE_TRACKS,
+    CLOSE_SYNC,
+    CLOSE_LIVE_ACTIONS,
+    DISMISS_NEXT_UP,
+    HIDE_CONTROLS,
+    EXIT_PLAYER,
+}
+
+internal fun playerBackAction(
+    scrubbing: Boolean,
+    channelListOpen: Boolean,
+    tracksOpen: Boolean,
+    syncOpen: Boolean,
+    liveActionsOpen: Boolean,
+    nextUpShowing: Boolean,
+    controlsVisible: Boolean,
+    isLive: Boolean,
+    isPlaying: Boolean,
+    hasPlayer: Boolean,
+): PlayerBackAction = when {
+    scrubbing -> PlayerBackAction.CANCEL_SCRUB
+    channelListOpen -> PlayerBackAction.CLOSE_CHANNEL_LIST
+    tracksOpen -> PlayerBackAction.CLOSE_TRACKS
+    syncOpen -> PlayerBackAction.CLOSE_SYNC
+    liveActionsOpen -> PlayerBackAction.CLOSE_LIVE_ACTIONS
+    nextUpShowing -> PlayerBackAction.DISMISS_NEXT_UP
+    controlsVisible && !isLive && isPlaying && hasPlayer -> PlayerBackAction.HIDE_CONTROLS
+    else -> PlayerBackAction.EXIT_PLAYER
+}
 private const val CONTROLS_HIDE_MS = 4_000L
 private const val LIVE_ACTIONS_HIDE_MS = 5_000L
 private const val BUFFERING_INDICATOR_DELAY_MS = 400L

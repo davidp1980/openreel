@@ -1,5 +1,6 @@
 package com.shieldstream.tv.player
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -135,6 +137,7 @@ internal fun LiveChannelListOverlay(
     val activeRequester = remember { FocusRequester() }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0))
     LaunchedEffect(Unit) { activeRequester.requestFocusWithRetry() }
+    BackHandler(enabled = true, onBack = onClose)
 
     Box(
         modifier = Modifier
@@ -149,6 +152,7 @@ internal fun LiveChannelListOverlay(
                 .width(420.dp)
                 .background(Color.Black.copy(alpha = 0.92f))
                 .padding(horizontal = 24.dp, vertical = 28.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

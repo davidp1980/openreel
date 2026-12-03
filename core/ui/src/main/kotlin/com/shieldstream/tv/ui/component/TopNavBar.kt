@@ -36,6 +36,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -150,12 +155,8 @@ fun TopNavBar(
                         label = label,
                         selected = tab == selected,
                         badgeCount = if (tab == NavTab.EPISODES) newEpisodeCount else 0,
-                        onClick = {
-                            onSelect(tab)
-                            runCatching { contentRequester.requestFocus() }
-                        },
-                        onFocused = { onSelect(tab) },
-                        contentRequester = contentRequester,
+                        onClick = { onSelect(tab) },
+                        onDown = { onSelect(tab) },
                         focusable = focusable,
                         modifier = if (tab == selected) Modifier.focusRequester(selectedRequester) else Modifier,
                     )
@@ -173,11 +174,8 @@ fun TopNavBar(
                     contentDescription = localizedStringResource(StringsR.string.common_search),
                     selected = selected == NavTab.SEARCH,
                     solidBackground = solidBackground,
-                    onClick = {
-                        onSelect(NavTab.SEARCH)
-                        runCatching { contentRequester.requestFocus() }
-                    },
-                    onFocused = { onSelect(NavTab.SEARCH) },
+                    onClick = { onSelect(NavTab.SEARCH) },
+                    onDown = { onSelect(NavTab.SEARCH) },
                     contentRequester = contentRequester,
                     focusable = focusable,
                     modifier = if (selected == NavTab.SEARCH) Modifier.focusRequester(selectedRequester) else Modifier,
@@ -237,8 +235,7 @@ private fun TopNavTabPill(
     selected: Boolean,
     badgeCount: Int,
     onClick: () -> Unit,
-    onFocused: () -> Unit,
-    contentRequester: FocusRequester,
+    onDown: () -> Unit,
     focusable: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -272,12 +269,16 @@ private fun TopNavTabPill(
             }
             .focusProperties {
                 canFocus = focusable
-                down = contentRequester
             }
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    onDown()
+                    true
+                } else {
+                    false
+                }
             }
+            .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -317,7 +318,7 @@ private fun TopNavIconButton(
     contentRequester: FocusRequester,
     focusable: Boolean,
     modifier: Modifier = Modifier,
-    onFocused: () -> Unit = {},
+    onDown: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val background = when {
@@ -338,12 +339,23 @@ private fun TopNavIconButton(
             .background(background, CircleShape)
             .focusProperties {
                 canFocus = focusable
-                down = contentRequester
+                if (onDown == null) down = contentRequester
             }
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
+            .then(
+                if (onDown != null) {
+                    Modifier.onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                            onDown()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
     ) {
         Icon(

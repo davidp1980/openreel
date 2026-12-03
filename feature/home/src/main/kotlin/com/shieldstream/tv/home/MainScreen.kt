@@ -11,11 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -57,8 +59,11 @@ fun MainScreen(
         if (savedTab != tab) savedTab = tab
     }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
-    var focusMenuAfterSwitch by remember { mutableStateOf(false) }
     var navFocused by remember { mutableStateOf(false) }
+    var preferNavFocus by remember { mutableStateOf(false) }
+    var keepNavFocusOnTabChange by remember { mutableStateOf(false) }
+    var enterContentTick by remember { mutableIntStateOf(0) }
+    var restoreNavFocusTick by remember { mutableIntStateOf(0) }
     // While Home is still loading nothing else is focusable, so Android would hand the startup
     // focus to the top bar. Keep it unfocusable until Home is usable.
     var homeInteractive by rememberSaveable { mutableStateOf(false) }
@@ -83,25 +88,70 @@ fun MainScreen(
     val focusNav: () -> Unit = { runCatching { navRequester.requestFocus() } }
     val isBrowseTab = tab == NavTab.HOME || tab == NavTab.MOVIES || tab == NavTab.TV || tab == NavTab.DOCUMENTARIES
     val showTopNav = !isBrowseTab || homeTopNavVisible || navFocused || revealTopNav
-    val focusOrRevealNav: () -> Unit = { if (showTopNav) focusNav() else revealTopNav = true }
+    val focusOrRevealNav: () -> Unit = {
+        preferNavFocus = true
+        if (showTopNav) focusNav() else revealTopNav = true
+    }
     LaunchedEffect(revealTopNav) { if (revealTopNav) navRequester.requestFocusWithRetry() }
-
-    val navFocusable = homeInteractive || !isBrowseTab
-    BackHandler(enabled = showExitConfirmation || shouldRequestExit(category != null, navFocused || !navFocusable)) {
-        showExitConfirmation = !showExitConfirmation
+    LaunchedEffect(restoreNavFocusTick) {
+        if (restoreNavFocusTick > 0) {
+            revealTopNav = true
+            withFrameNanos { }
+            navRequester.requestFocusWithRetry()
+        }
+    }
+    LaunchedEffect(tab, enterContentTick) {
+        if (enterContentTick > 0) {
+            withFrameNanos { }
+            contentRequester.requestFocusWithRetry()
+        }
     }
 
+    val navFocusable = homeInteractive || !isBrowseTab
+    val dismissExitDialog: () -> Unit = {
+        showExitConfirmation = false
+        preferNavFocus = true
+        restoreNavFocusTick++
+    }
+    val handleMainBack: () -> Unit = {
+        when (mainBackAction(category != null, showExitConfirmation, navFocused, navFocusable, tab)) {
+            MainBackAction.DISMISS_EXIT_DIALOG -> dismissExitDialog()
+            MainBackAction.CLOSE_CATEGORY -> category = null
+            MainBackAction.FOCUS_NAV -> {
+                preferNavFocus = true
+                restoreNavFocusTick++
+            }
+            MainBackAction.RETURN_HOME_TAB -> {
+                keepNavFocusOnTabChange = true
+                preferNavFocus = true
+                savedTab = NavTab.HOME
+                restoreNavFocusTick++
+            }
+            MainBackAction.REQUEST_EXIT -> showExitConfirmation = true
+        }
+    }
+    BackHandler(enabled = true) { handleMainBack() }
+
     val onSelectTab: (NavTab) -> Unit = { selected ->
-        if (selected in tabs && selected != tab) {
-            savedTab = selected
-            focusMenuAfterSwitch = true
+        if (selected in tabs) {
+            keepNavFocusOnTabChange = false
+            preferNavFocus = false
+            if (selected != tab) {
+                savedTab = selected
+            }
+            enterContentTick++
         }
     }
     val newEpisodeCount = (episodeState as? EpisodeCenterUiState.Content)?.newEpisodeCount ?: 0
     val onNavFocusChange: (Boolean) -> Unit = { focused ->
         if (navFocused && !focused) revealTopNav = false
-        if (!focused) focusMenuAfterSwitch = false
         navFocused = focused
+        if (focused) {
+            preferNavFocus = true
+            keepNavFocusOnTabChange = false
+        } else if (!keepNavFocusOnTabChange) {
+            preferNavFocus = false
+        }
     }
 
     val saveable = rememberSaveableStateHolder()
@@ -137,8 +187,10 @@ fun MainScreen(
                                 onInteractive = { homeInteractive = true },
                                 navRequester = navRequester,
                                 focusNav = { if (!navFocused) focusNav() },
-                                preferNavFocus = navFocused || focusMenuAfterSwitch,
-                                onNavFocusConsumed = { focusMenuAfterSwitch = false },
+                                preferNavFocus = preferNavFocus,
+                                onNavFocusConsumed = {
+                                    if (!navFocused) preferNavFocus = false
+                                },
                                 onTopNavVisibleChange = { homeTopNavVisible = it },
                                 onBackToNav = focusOrRevealNav,
                             )
@@ -148,27 +200,27 @@ fun MainScreen(
                             NavTab.CALENDAR -> CalendarScreen(
                                 onOpenEpisode = { onOpenNewEpisode(it.show, it.episode) },
                                 onOpenRelease = { onOpenItem(it.item) },
-                                preferNavFocus = navFocused || focusMenuAfterSwitch,
+                                preferNavFocus = preferNavFocus,
                                 onExitTop = focusNav,
                             )
                             NavTab.SEARCH -> SearchScreen(
                                 onItemClick = onOpenItem,
-                                preferNavFocus = navFocused || focusMenuAfterSwitch,
+                                preferNavFocus = preferNavFocus,
                             )
                             NavTab.EPISODES -> EpisodeCenterScreen(
                                 onOpenEpisode = onOpenNewEpisode,
-                                preferNavFocus = navFocused || focusMenuAfterSwitch,
+                                preferNavFocus = preferNavFocus,
                                 viewModel = episodeCenter,
                             )
                             NavTab.LIVE -> LiveTvScreen(
                                 onPlayLive = onPlayLive,
                                 consumeLastLiveChannelKey = consumeLastLiveChannelKey,
-                                preferNavFocus = navFocused || focusMenuAfterSwitch,
+                                preferNavFocus = preferNavFocus,
                             )
                             else -> saveable.SaveableStateProvider("tab_${tab.name}") {
                                 MyListScreen(
                                     onItemClick = onOpenItem,
-                                    preferNavFocus = navFocused || focusMenuAfterSwitch,
+                                    preferNavFocus = preferNavFocus,
                                 )
                             }
                         }
@@ -197,11 +249,33 @@ fun MainScreen(
         }
         if (showExitConfirmation) {
             ExitConfirmationDialog(
-                onDismiss = { showExitConfirmation = false },
+                onDismiss = dismissExitDialog,
                 onExit = onExit,
             )
         }
     }
+}
+
+internal enum class MainBackAction {
+    DISMISS_EXIT_DIALOG,
+    CLOSE_CATEGORY,
+    FOCUS_NAV,
+    RETURN_HOME_TAB,
+    REQUEST_EXIT,
+}
+
+internal fun mainBackAction(
+    categoryOpen: Boolean,
+    showExitConfirmation: Boolean,
+    navFocused: Boolean,
+    navFocusable: Boolean,
+    tab: NavTab,
+): MainBackAction = when {
+    showExitConfirmation -> MainBackAction.DISMISS_EXIT_DIALOG
+    categoryOpen -> MainBackAction.CLOSE_CATEGORY
+    !navFocused && navFocusable -> MainBackAction.FOCUS_NAV
+    tab != NavTab.HOME -> MainBackAction.RETURN_HOME_TAB
+    else -> MainBackAction.REQUEST_EXIT
 }
 
 internal fun availableNavTabs(kidsProfile: Boolean): List<NavTab> =

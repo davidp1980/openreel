@@ -9,8 +9,10 @@ import com.shieldstream.tv.strings.rememberTexts
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.VideoFit
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -111,19 +114,23 @@ fun TracksPanel(
 
     var showExternal by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
+    val closeSubView: () -> Unit = {
+        if (showExternal) {
+            showExternal = false
+            onCloseExternal()
+        } else {
+            showAppearance = false
+        }
+    }
+    BackHandler(enabled = showExternal || showAppearance, onBack = closeSubView)
 
     Box(
         Modifier
             .fillMaxSize()
             .background(if (showAppearance) Color.Transparent else Color.Black.copy(alpha = 0.85f))
-            .onBackKey(enabled = showExternal || showAppearance) {
-                if (showExternal) {
-                    showExternal = false
-                    onCloseExternal()
-                } else {
-                    showAppearance = false
-                }
-            },
+            .onBackKey(enabled = showExternal || showAppearance, onBack = closeSubView)
+            .focusProperties { onExit = { cancelFocusChange() } }
+            .focusGroup(),
     ) {
         when {
             showExternal -> ExternalSubtitlesView(

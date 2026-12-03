@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,9 +58,12 @@ fun MyListScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val firstChipRequester = remember { FocusRequester() }
+    val clearHistoryRequester = remember { FocusRequester() }
     val cardRequester = remember { FocusRequester() }
     var lastCardKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastFocusInGrid by rememberSaveable { mutableStateOf(false) }
     var cardToRestore by remember { mutableStateOf<String?>(null) }
+    var restoreClearChipTick by remember { mutableIntStateOf(0) }
     var menuItem by remember { mutableStateOf<CatalogItem?>(null) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     LaunchedEffect(state is MyListUiState.Content) {
@@ -82,13 +86,20 @@ fun MyListScreen(
         }
         cardToRestore = null
     }
+    LaunchedEffect(restoreClearChipTick) {
+        if (restoreClearChipTick > 0) {
+            withFrameNanos { }
+            runCatching { clearHistoryRequester.requestFocus() }
+        }
+    }
 
     Box(
         Modifier
             .fillMaxSize()
             .focusProperties {
                 onEnter = {
-                    val focusedCard = lastCardKey != null && runCatching { cardRequester.requestFocus() }.getOrDefault(false)
+                    val focusedCard = lastFocusInGrid && lastCardKey != null &&
+                        runCatching { cardRequester.requestFocus() }.getOrDefault(false)
                     if (!focusedCard) runCatching { firstChipRequester.requestFocus() }
                 }
             }
@@ -127,6 +138,7 @@ fun MyListScreen(
                     label = label,
                     selected = f == current,
                     onClick = { viewModel.setFilter(f) },
+                    onFocused = { lastFocusInGrid = false },
                     modifier = if (index == 0) Modifier.focusRequester(firstChipRequester) else Modifier,
                 )
                 Spacer(Modifier.width(8.dp))
@@ -144,7 +156,12 @@ fun MyListScreen(
                     MyListSort.RECENT to localizedStringResource(StringsR.string.home_recent),
                     MyListSort.TITLE to localizedStringResource(StringsR.string.home_a_z),
                 ).forEach { (value, label) ->
-                    FilterChip(label = label, selected = value == effectiveSort, onClick = { viewModel.setSort(value) })
+                    FilterChip(
+                        label = label,
+                        selected = value == effectiveSort,
+                        onClick = { viewModel.setSort(value) },
+                        onFocused = { lastFocusInGrid = false },
+                    )
                     Spacer(Modifier.width(8.dp))
                 }
                 Spacer(Modifier.weight(1f))
@@ -153,6 +170,8 @@ fun MyListScreen(
                         label = localizedStringResource(StringsR.string.home_clear_history),
                         selected = false,
                         onClick = { confirmClearHistory = true },
+                        onFocused = { lastFocusInGrid = false },
+                        modifier = Modifier.focusRequester(clearHistoryRequester),
                     )
                 }
             } else {
@@ -161,7 +180,12 @@ fun MyListScreen(
                     MyListSort.RECENT to localizedStringResource(StringsR.string.home_recent),
                     MyListSort.TITLE to localizedStringResource(StringsR.string.home_a_z),
                 ).forEach { (value, label) ->
-                    FilterChip(label = label, selected = value == currentSort, onClick = { viewModel.setSort(value) })
+                    FilterChip(
+                        label = label,
+                        selected = value == currentSort,
+                        onClick = { viewModel.setSort(value) },
+                        onFocused = { lastFocusInGrid = false },
+                    )
                     Spacer(Modifier.width(8.dp))
                 }
                 Spacer(Modifier.weight(1f))
@@ -169,6 +193,7 @@ fun MyListScreen(
                     label = localizedStringResource(StringsR.string.home_hide_completed),
                     selected = hidingCompleted,
                     onClick = viewModel::toggleHideCompleted,
+                    onFocused = { lastFocusInGrid = false },
                 )
             }
         }
@@ -196,7 +221,10 @@ fun MyListScreen(
                     PosterCard(
                         item = item,
                         onClick = { onItemClick(item) },
-                        onFocused = { lastCardKey = item.key },
+                        onFocused = {
+                            lastCardKey = item.key
+                            lastFocusInGrid = true
+                        },
                         onLongClick = { menuItem = item },
                         newEpisodeCount = if (s.filter == MyListFilter.HISTORY) 0 else s.newEpisodeCounts[item.key] ?: 0,
                         overlay = {
@@ -251,21 +279,26 @@ fun MyListScreen(
                         runCatching { firstChipRequester.requestFocus() }
                     }
                 },
-                onCancel = { menuItem = null },
+                onCancel = {
+                    cardToRestore = item.key
+                    menuItem = null
+                },
             )
         }
         if (confirmClearHistory) {
             val traktConnected = (state as? MyListUiState.Content)?.traktConnected == true
+            val dismissClearConfirm: () -> Unit = {
+                confirmClearHistory = false
+                restoreClearChipTick++
+            }
             ActionMenuDialog(
                 title = localizedStringResource(
                     if (traktConnected) StringsR.string.home_clear_history_confirm_trakt_title else StringsR.string.home_clear_history_confirm_title,
                 ),
-                onDismiss = { confirmClearHistory = false },
+                onDismiss = dismissClearConfirm,
                 consumeOpeningKeyRelease = false,
                 actions = listOf(
-                    ActionMenuItem(localizedStringResource(StringsR.string.home_cancel), LineIcons.Close) {
-                        confirmClearHistory = false
-                    },
+                    ActionMenuItem(localizedStringResource(StringsR.string.home_cancel), LineIcons.Close, dismissClearConfirm),
                     ActionMenuItem(localizedStringResource(StringsR.string.home_clear_history), LineIcons.Delete) {
                         confirmClearHistory = false
                         lastCardKey = null
@@ -302,6 +335,7 @@ private fun FilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
@@ -314,7 +348,10 @@ private fun FilterChip(
                 },
                 AppShapes.Pill,
             )
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 7.dp),
     ) {

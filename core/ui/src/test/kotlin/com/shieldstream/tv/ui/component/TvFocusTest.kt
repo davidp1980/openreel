@@ -166,4 +166,29 @@ class TvFocusTest {
         composeRule.waitForIdle()
         assertEquals(1, clicks)
     }
+
+    @Test
+    fun `action menu dismisses on back key`() {
+        var dismissals = 0
+        composeRule.setContent {
+            ActionMenuDialog(
+                title = "Menu",
+                onDismiss = { dismissals++ },
+                actions = listOf(ActionMenuItem("Action", icon = null, onClick = {})),
+            )
+        }
+        composeRule.waitForIdle()
+        val action = composeRule.onNode(
+            hasClickAction().and(hasAnyDescendant(hasText("Action"))),
+            useUnmergedTree = true,
+        )
+        action.assertIsFocused()
+
+        action.performKeyInput {
+            keyDown(Key.Back)
+            keyUp(Key.Back)
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, dismissals)
+    }
 }

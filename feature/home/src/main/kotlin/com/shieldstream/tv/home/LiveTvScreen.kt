@@ -104,10 +104,12 @@ fun LiveTvScreen(
     val customM3uUrl by viewModel.customM3uUrl.collectAsStateWithLifecycle()
     val cardRequester = remember { FocusRequester() }
     val firstFilterRequester = remember { FocusRequester() }
+    val importButtonRequester = remember { FocusRequester() }
     val refreshRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     var lastCardKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastFocusZone by rememberSaveable { mutableIntStateOf(0) }
     var selectedSectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var focusRestoreTick by remember { mutableIntStateOf(0) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -173,9 +175,17 @@ fun LiveTvScreen(
             .fillMaxSize()
             .focusProperties {
                 onEnter = {
-                    val entered = runCatching { cardRequester.requestFocus() }.getOrDefault(false) ||
-                        runCatching { firstFilterRequester.requestFocus() }.getOrDefault(false)
-                    if (!entered) runCatching { refreshRequester.requestFocus() }
+                    val entered = when (lastFocusZone) {
+                        2 -> runCatching { importButtonRequester.requestFocus() }.getOrDefault(false) ||
+                            runCatching { refreshRequester.requestFocus() }.getOrDefault(false)
+                        1 -> runCatching { firstFilterRequester.requestFocus() }.getOrDefault(false)
+                        else -> runCatching { cardRequester.requestFocus() }.getOrDefault(false)
+                    }
+                    if (!entered) {
+                        val fallback = runCatching { cardRequester.requestFocus() }.getOrDefault(false) ||
+                            runCatching { firstFilterRequester.requestFocus() }.getOrDefault(false)
+                        if (!fallback) runCatching { refreshRequester.requestFocus() }
+                    }
                 }
             }
             .focusGroup(),
@@ -201,11 +211,16 @@ fun LiveTvScreen(
                         },
                     ),
                     onClick = viewModel::openM3uEditor,
+                    modifier = Modifier
+                        .focusRequester(importButtonRequester)
+                        .onFocusChanged { if (it.isFocused) lastFocusZone = 2 },
                 )
                 TvButton(
                     text = localizedStringResource(StringsR.string.live_tv_refresh),
                     onClick = viewModel::refresh,
-                    modifier = Modifier.focusRequester(refreshRequester),
+                    modifier = Modifier
+                        .focusRequester(refreshRequester)
+                        .onFocusChanged { if (it.isFocused) lastFocusZone = 2 },
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -263,6 +278,7 @@ fun LiveTvScreen(
                                             selectedSectionId = null
                                             coroutineScope.launch { listState.scrollToItem(0) }
                                         },
+                                        onFocused = { lastFocusZone = 1 },
                                         modifier = Modifier.focusRequester(firstFilterRequester),
                                     )
                                 }
@@ -274,6 +290,7 @@ fun LiveTvScreen(
                                             selectedSectionId = section.id
                                             coroutineScope.launch { listState.scrollToItem(0) }
                                         },
+                                        onFocused = { lastFocusZone = 1 },
                                     )
                                 }
                             }
@@ -331,7 +348,10 @@ fun LiveTvScreen(
                                                         onPlayLive(lineup.channels, lineup.index)
                                                     }
                                                 },
-                                                onFocused = { lastCardKey = channel.key },
+                                                onFocused = {
+                                                    lastCardKey = channel.key
+                                                    lastFocusZone = 0
+                                                },
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .then(
@@ -466,11 +486,6 @@ private fun M3uPlaylistDialog(
                                 if (event.type == KeyEventType.KeyDown) runCatching { saveRequester.requestFocus() }
                                 true
                             }
-                            Key.Back, Key.Escape -> {
-                                if (editor.busy) return@onPreviewKeyEvent true
-                                if (event.type == KeyEventType.KeyUp) dismiss()
-                                true
-                            }
                             else -> false
                         }
                     },
@@ -547,6 +562,7 @@ private fun LiveSectionChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
@@ -559,7 +575,10 @@ private fun LiveSectionChip(
                 },
                 AppShapes.Pill,
             )
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 7.dp),
     ) {

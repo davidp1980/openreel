@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.66] - 2026-12-03
+
+### Improved
+
+- **TV menu navigation, focus restoration, and Back-button handling:**
+  - **Top navigation bar (`TopNavBar`, `MainScreen`):** stop switching active tabs just by moving focus horizontally across pills or over Search toward Settings; switch tabs and enter content on OK or Down, return from secondary tabs to Home on Back before prompting to exit, and restore focus to the top navigation bar when cancelling the exit dialog.
+  - **Consistent Back handling across loading/modal states (`BottomActionDialog`, `CategoryScreen`, `DetailsScreen`, `PersonScreen`, `SettingsScreen`, `AddonsScreen`, `SetupScreen`, `PhoneConfigScreen`, `ProfilePickerScreen`):** pair `BackHandler` with `onBackKey` and trap D-pad focus inside modal overlays (`BottomActionDialog`, `SourcesPanel`, `OverviewDialog`, `TracksPanel`, `LiveChannelListOverlay`, `KeyEditorDialog`, `AddonEditorDialog`) so Back never falls through to the underlying screen when loading or unfocused.
+  - **Guard navigation transitions (`AppNavHost`):** apply `entry.isVisible()` and `launchSingleTop` consistently so rapid double-Back or double-OK presses cannot double-pop or stack duplicate destinations.
+  - **Context-aware focus restoration (`HomeScreen`, `MyListScreen`, `EpisodeCenterScreen`, `LiveTvScreen`, `SearchScreen`, `DetailsScreen`, `PersonScreen`, `SettingsScreen`, `AddonsScreen`):** return focus to the card, chip, row, actor, episode, or settings entry that opened a menu or subscreen instead of jumping back to the top, qualify `EpisodeCenterScreen` focus requesters by section, and unify `PlayerScreen` Back handling (hiding visible VOD playback controls before exiting).
+
 ## [1.0.65] - 2026-12-01
 
 ### Improved

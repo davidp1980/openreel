@@ -10,6 +10,7 @@ import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.strings.keyNameResource
 import com.shieldstream.tv.strings.titleResource
 import com.shieldstream.tv.strings.R.string as SR
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -102,6 +103,7 @@ fun SetupScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    BackHandler(enabled = true) { if (!viewModel.back()) onExit() }
     Box(
         Modifier
             .fillMaxSize()

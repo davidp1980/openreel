@@ -3,6 +3,7 @@ package com.shieldstream.tv.settings.profiles
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,9 +51,9 @@ import com.shieldstream.tv.ui.component.AppIcons
 import com.shieldstream.tv.ui.component.ProfileAvatar
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
+import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.restartApp
 import com.shieldstream.tv.ui.component.tvClickable
-import kotlinx.coroutines.delay
 
 internal val ProfileBackground = Brush.verticalGradient(listOf(AppColors.BackgroundRaised, Color.Black))
 internal val ProfileMuted = Color.White.copy(alpha = 0.55f)
@@ -96,11 +97,9 @@ fun ProfilePickerScreen(
     var pinError by remember { mutableStateOf<String?>(null) }
     val activeRequester = remember { FocusRequester() }
     LaunchedEffect(manage) {
-        repeat(4) {
-            runCatching { activeRequester.requestFocus() }
-            delay(150)
-        }
+        activeRequester.requestFocusWithRetry()
     }
+    BackHandler(enabled = manage) { manage = false }
 
     Box(
         Modifier

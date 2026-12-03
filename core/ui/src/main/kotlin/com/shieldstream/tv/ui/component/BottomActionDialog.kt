@@ -1,7 +1,9 @@
 package com.shieldstream.tv.ui.component
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -49,6 +52,7 @@ fun BottomActionDialog(
     consumeOpeningKeyRelease: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    BackHandler(enabled = true, onBack = onDismiss)
     Box(
         modifier
             .fillMaxSize()
@@ -58,7 +62,10 @@ fun BottomActionDialog(
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
-            Modifier.padding(bottom = bottomPadding),
+            Modifier
+                .padding(bottom = bottomPadding)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
