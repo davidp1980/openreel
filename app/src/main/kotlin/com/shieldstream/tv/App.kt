@@ -9,6 +9,7 @@ import com.shieldstream.tv.data.security.TokenStore
 import androidx.work.Configuration
 import androidx.hilt.work.HiltWorkerFactory
 import com.shieldstream.tv.domain.EpisodeTrackingRepository
+import com.shieldstream.tv.domain.ImdbRatingRepository
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.watchnext.WatchNextManager
 import dagger.hilt.android.HiltAndroidApp
@@ -39,6 +40,9 @@ class App : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject
     lateinit var profiles: ProfileRepository
 
+    @Inject
+    lateinit var imdbRatings: ImdbRatingRepository
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -55,6 +59,7 @@ class App : Application(), ImageLoaderFactory, Configuration.Provider {
         watchNext.start()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             IthilLibraryScheduler.schedulePeriodic(this@App)
+            ImdbRatingsScheduler.schedule(this@App, imdbRatings)
             episodeTracking.notificationsEnabled.collect { enabled ->
                 EpisodeNotificationScheduler.sync(this@App, enabled)
             }

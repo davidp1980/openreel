@@ -1224,13 +1224,40 @@ private fun seasonWatchedLabel(state: DetailsUiState.Content): String? {
 private fun MetaRow(details: CatalogDetails, state: DetailsUiState.Content) {
     val item = details.item
     Row(verticalAlignment = Alignment.CenterVertically) {
-        item.rating?.takeIf { it > 0f }?.let {
+        val imdb = details.imdbRating?.takeIf { it.score > 0f }
+        if (imdb != null) {
             Text(
-                text = localizedStringResource(StringsR.string.details_rating, (it * 10).toInt()),
-                color = Green,
+                text = "IMDb",
+                color = Color.Black,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    .background(Color(0xFFF5C518), AppShapes.Badge)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = String.format(Lang.locale, "%.1f", imdb.score),
+                color = Color.White,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             )
+            if (imdb.votes > 0) {
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "(${formatImdbVotes(imdb.votes, Lang.locale)})",
+                    color = Grey,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Spacer(Modifier.width(14.dp))
+        } else {
+            item.rating?.takeIf { it > 0f }?.let {
+                Text(
+                    text = localizedStringResource(StringsR.string.details_rating, (it * 10).toInt()),
+                    color = Green,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+                Spacer(Modifier.width(14.dp))
+            }
         }
         item.year?.let {
             Text(it.toString(), color = Color.White, style = MaterialTheme.typography.bodyMedium)
@@ -1274,6 +1301,13 @@ private fun Badge(text: String) {
             .border(1.dp, Color.White.copy(alpha = 0.6f), AppShapes.Badge)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
+}
+
+internal fun formatImdbVotes(votes: Int, locale: Locale): String = when {
+    votes >= 1_000_000 -> String.format(locale, "%.1fM", votes / 1_000_000.0)
+    votes >= 10_000 -> "${votes / 1_000}K"
+    votes >= 1_000 -> String.format(locale, "%.1fK", votes / 1_000.0)
+    else -> votes.toString()
 }
 
 @Composable

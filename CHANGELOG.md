@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.67] - 2026-12-03
+
+### Added
+
+- **Official IMDb ratings (`ImdbRatingIndex`, `ImdbRatingRepositoryImpl`, `ImdbRatingsSyncWorker`, `DetailsScreen`, `CatalogRepositoryImpl`, `HomeExtrasSource`):**
+  - Download IMDb's public `title.ratings.tsv.gz` dataset in the background on first launch (with a 5-second delay to avoid competing with startup traffic) and refresh daily using `ETag` / `Last-Modified` conditional requests.
+  - Store ratings in a compact numerically sorted binary index (`filesDir/imdb/ratings.bin`, excluded from Android backup) for sub-millisecond local lookups with an in-memory cache.
+  - Display the official IMDb badge, score, and compact vote count in Details (falling back to TMDB rating if unavailable) and enrich Featured Billboard and catalog item ratings when IMDb IDs are available.
+
 ## [1.0.66] - 2026-12-03
 
 ### Improved
