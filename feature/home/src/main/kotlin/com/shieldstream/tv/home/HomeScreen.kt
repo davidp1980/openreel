@@ -417,11 +417,6 @@ private fun CatalogFeed(
     var myListMenu by remember { mutableStateOf<ItemMenu?>(null) }
     var upNextMenu by remember { mutableStateOf<UpNextMenu?>(null) }
     var menuRestoreTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(menuRestoreTick) {
-        if (menuRestoreTick > 0) {
-            restoreRequester.requestFocusWithRetry()
-        }
-    }
 
     var hero by remember {
         mutableStateOf(Snapshot.withoutReadObservation { findByKey(rows, restoreKey) ?: defaultHero(rows) })
@@ -436,6 +431,11 @@ private fun CatalogFeed(
     val contentStart = LocalContentStart.current
     val heroRequester = remember { FocusRequester() }
     val restoreRequester = remember { FocusRequester() }
+    LaunchedEffect(menuRestoreTick) {
+        if (menuRestoreTick > 0) {
+            restoreRequester.requestFocusWithRetry()
+        }
+    }
     // Moving between the billboard and the rows may swap focus across items that are not attached
     // at the same instant. Park focus on this holder meanwhile; otherwise it falls to the
     // navigation rail, which expands and collapses visibly.
