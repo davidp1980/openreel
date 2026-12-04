@@ -10,7 +10,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Locale
 
 class DetailsOverlayTest {
 
@@ -257,13 +256,5 @@ class DetailsOverlayTest {
             rating = null,
         )
         return DetailsUiState.Content(details = CatalogDetails(item = item))
-    }
-
-    @Test
-    fun `formatImdbVotes formats counts compactly`() {
-        assertEquals("450", formatImdbVotes(450, Locale.US))
-        assertEquals("1.2K", formatImdbVotes(1_234, Locale.US))
-        assertEquals("45K", formatImdbVotes(45_678, Locale.US))
-        assertEquals("2.9M", formatImdbVotes(2_910_000, Locale.US))
     }
 }

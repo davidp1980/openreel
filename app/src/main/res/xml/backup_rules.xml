@@ -4,6 +4,4 @@
     <exclude domain="sharedpref" path="secure_prefs.xml" />
     <!-- Also exclude plaintext files left by older versions with the insecure fallback. -->
     <exclude domain="sharedpref" path="secure_prefs_fallback.xml" />
-    <!-- Regenerable IMDb ratings index (~14 MB). -->
-    <exclude domain="file" path="imdb" />
 </full-backup-content>

@@ -44,9 +44,7 @@ import com.shieldstream.tv.domain.IthilUpdateRepository
 import com.shieldstream.tv.data.repository.IthilAccessRepositoryImpl
 import com.shieldstream.tv.domain.IthilAccessRepository
 import com.shieldstream.tv.data.repository.CalendarRepositoryImpl
-import com.shieldstream.tv.data.repository.ImdbRatingRepositoryImpl
 import com.shieldstream.tv.domain.CalendarRepository
-import com.shieldstream.tv.domain.ImdbRatingRepository
 import com.shieldstream.tv.data.rtve.M3uHttpClient
 import com.shieldstream.tv.data.rtve.M3uTextClient
 import com.shieldstream.tv.data.rtve.RtveDrmTokenClient
@@ -68,10 +66,6 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindCalendarRepository(impl: CalendarRepositoryImpl): CalendarRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindImdbRatingRepository(impl: ImdbRatingRepositoryImpl): ImdbRatingRepository
 
     @Binds
     @Singleton

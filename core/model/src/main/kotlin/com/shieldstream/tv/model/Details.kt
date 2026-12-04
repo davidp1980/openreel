@@ -13,7 +13,6 @@ data class CatalogDetails(
     val cast: List<CastMember> = emptyList(),
     /** Recommended minimum age from TMDB certifications; 0 is all audiences, null unknown. */
     val minimumAge: Int? = null,
-    val imdbRating: ImdbRating? = null,
 )
 
 data class CastMember(

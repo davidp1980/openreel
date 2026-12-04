@@ -22,8 +22,6 @@ import android.util.Log
 import com.shieldstream.tv.domain.AgeRatings
 import com.shieldstream.tv.domain.CatalogCacheRefresher
 import com.shieldstream.tv.domain.CatalogRepository
-import com.shieldstream.tv.domain.ImdbRatingRepository
-import com.shieldstream.tv.domain.NoOpImdbRatingRepository
 import com.shieldstream.tv.domain.mapConcurrent
 import com.shieldstream.tv.domain.IthilLibraryRepository
 import com.shieldstream.tv.domain.IthilAccessRepository
@@ -85,7 +83,6 @@ class CatalogRepositoryImpl @Inject constructor(
     private val ithilAccess: IthilAccessRepository,
     private val itemStore: CatalogItemStore,
     private val diskCache: HomeDiskCache? = null,
-    private val imdbRatings: ImdbRatingRepository = NoOpImdbRatingRepository,
 ) : CatalogRepository, CatalogCacheRefresher {
 
     private val kids: Boolean get() = profiles.active.value.kids
@@ -591,10 +588,9 @@ class CatalogRepositoryImpl @Inject constructor(
         val id = item.id.toIntOrNull() ?: return CatalogDetails(item)
         return if (item.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key, append = TV_DETAILS_APPEND)
-            val resolvedImdbId = d.external_ids?.imdb_id ?: item.imdbId
             CatalogDetails(
                 item = item.copy(
-                    imdbId = resolvedImdbId,
+                    imdbId = d.external_ids?.imdb_id ?: item.imdbId,
                     overview = d.overview.ifBlank { item.overview },
                     backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
                     releaseDate = d.first_air_date ?: item.releaseDate,
@@ -611,14 +607,12 @@ class CatalogRepositoryImpl @Inject constructor(
                 nextEpisode = d.next_episode_to_air?.toEpisode(),
                 cast = d.credits?.cast.orEmpty().sortedBy { it.order }.take(20).map { it.toCastMember() },
                 minimumAge = d.content_ratings.minimumAge().also { cacheMinimumAge(MediaType.TV, item.id, it) },
-                imdbRating = imdbRatings.lookup(resolvedImdbId),
             )
         } else {
             val d = tmdb.movieDetails(id, key, append = MOVIE_DETAILS_APPEND)
-            val resolvedImdbId = d.imdb_id ?: item.imdbId
             CatalogDetails(
                 item = item.copy(
-                    imdbId = resolvedImdbId,
+                    imdbId = d.imdb_id ?: item.imdbId,
                     overview = d.overview.ifBlank { item.overview },
                     backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
                     releaseDate = d.release_date ?: item.releaseDate,
@@ -630,7 +624,6 @@ class CatalogRepositoryImpl @Inject constructor(
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
                 cast = d.credits?.cast.orEmpty().sortedBy { it.order }.take(20).map { it.toCastMember() },
                 minimumAge = d.release_dates.minimumAge().also { cacheMinimumAge(MediaType.MOVIE, item.id, it) },
-                imdbRating = imdbRatings.lookup(resolvedImdbId),
             )
         }
     }
@@ -690,7 +683,7 @@ class CatalogRepositoryImpl @Inject constructor(
             posterUrl = d.poster_path?.let { poster(it) },
             backdropUrl = d.backdrop_path?.let { backdrop(it) },
             year = d.release_date?.take(4)?.toIntOrNull(),
-            rating = imdbRatings.lookup(d.imdb_id)?.score ?: d.vote_average.toFloat(),
+            rating = d.vote_average.toFloat(),
             genres = d.genres.map { it.name },
             releaseDate = d.release_date,
         )
@@ -719,7 +712,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 posterUrl = d.poster_path?.let { poster(it) },
                 backdropUrl = d.backdrop_path?.let { backdrop(it) },
                 year = d.first_air_date?.take(4)?.toIntOrNull(),
-                rating = imdbRatings.lookup(d.external_ids?.imdb_id)?.score ?: d.vote_average.toFloat(),
+                rating = d.vote_average.toFloat(),
                 genres = d.genres.map { it.name },
                 releaseDate = d.first_air_date,
             )

@@ -14,8 +14,6 @@ import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.AgeRatings
-import com.shieldstream.tv.domain.ImdbRatingRepository
-import com.shieldstream.tv.domain.NoOpImdbRatingRepository
 import com.shieldstream.tv.domain.mapConcurrent
 import com.shieldstream.tv.network.dto.TmdbImagesDto
 import com.shieldstream.tv.network.dto.TmdbSearchResultDto
@@ -37,7 +35,6 @@ class HomeExtrasSource @Inject constructor(
     @ApplicationContext context: Context,
     private val store: TokenStore,
     private val texts: Texts,
-    private val imdbRatings: ImdbRatingRepository = NoOpImdbRatingRepository,
 ) {
     private val key: String get() = store.tmdbKey.orEmpty()
     private val prefs = context.getSharedPreferences("featured", Context.MODE_PRIVATE)
@@ -429,7 +426,7 @@ class HomeExtrasSource @Inject constructor(
                 posterUrl = d.poster_path?.let(TmdbImages::poster),
                 backdropUrl = d.backdrop_path?.let(TmdbImages::backdrop) ?: return null,
                 year = d.release_date?.take(4)?.toIntOrNull(),
-                rating = imdbRatings.lookup(d.imdb_id)?.score ?: d.vote_average.toFloat(),
+                rating = d.vote_average.toFloat(),
                 genres = d.genres.map { it.name },
                 releaseDate = d.release_date,
             ),
@@ -456,7 +453,7 @@ class HomeExtrasSource @Inject constructor(
                 posterUrl = d.poster_path?.let(TmdbImages::poster),
                 backdropUrl = d.backdrop_path?.let(TmdbImages::backdrop) ?: return null,
                 year = d.first_air_date?.take(4)?.toIntOrNull(),
-                rating = imdbRatings.lookup(d.external_ids?.imdb_id)?.score ?: d.vote_average.toFloat(),
+                rating = d.vote_average.toFloat(),
                 genres = d.genres.map { it.name },
                 releaseDate = d.first_air_date,
             ),
