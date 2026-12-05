@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.69] - 2026-12-05
+
+### Fixed
+
+- **Widescreen resolution badge in player (`VideoFormatInspector`):** classify `1440p`, `1080p`, and `720p` using both video width and height (matching `4K`) so cropped CinemaScope/letterboxed movies such as `1920×800` report `1080p` instead of `720p`.
+
 ## [1.0.68] - 2026-12-04
 
 ### Changed

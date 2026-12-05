@@ -42,9 +42,9 @@ object VideoFormatInspector {
 
     private fun resolutionLabel(width: Int, height: Int): String? = when {
         width >= 3800 || height >= 2000 -> "4K"
-        height >= 1440 -> "1440p"
-        height >= 1080 -> "1080p"
-        height >= 720 -> "720p"
+        width >= 2500 || height >= 1400 -> "1440p"
+        width >= 1900 || height >= 1060 -> "1080p"
+        width >= 1260 || height >= 700 -> "720p"
         height > 0 -> "${height}p"
         else -> null
     }
