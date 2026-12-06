@@ -13,7 +13,9 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 class AudioEnhancementProcessorTest {
@@ -53,7 +55,7 @@ class AudioEnhancementProcessorTest {
 
             val centerInput = ShortArray(frames * channels)
             for (f in 0 until frames) {
-                centerInput[f * channels + 2] = 1500 // FC
+                centerInput[f * channels + 2] = sine1kHz(f, 1500) // FC
             }
             centerProcessor.queueInput(pcm16Buffer(centerInput))
             val centerRms = rms(readPcm16(centerProcessor.getOutput()))
@@ -63,7 +65,7 @@ class AudioEnhancementProcessorTest {
             frontProcessor.flush()
 
             for (f in 0 until frames) {
-                samples[f * channels + 0] = 1500 // FL
+                samples[f * channels + 0] = sine1kHz(f, 1500) // FL
             }
             frontProcessor.queueInput(pcm16Buffer(samples))
             val frontRms = rms(readPcm16(frontProcessor.getOutput()))
@@ -80,7 +82,7 @@ class AudioEnhancementProcessorTest {
     @Test
     fun `NIGHT mode boosts quiet stereo signals more than DIALOGUE mode`() {
         val frames = 1024
-        val quiet = ShortArray(frames * 2) { if (it % 2 == 0) 300 else -300 }
+        val quiet = ShortArray(frames * 2) { i -> sine1kHz(i / 2, 300) }
 
         val dialogue = AudioEnhancementProcessor(AudioEnhancementMode.DIALOGUE).apply {
             configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
@@ -186,6 +188,9 @@ class AudioEnhancementProcessorTest {
         val count = buffer.remaining() / 2
         return ShortArray(count) { buffer.short }
     }
+
+    private fun sine1kHz(frame: Int, amplitude: Int): Short =
+        (sin(2.0 * PI * 1_000.0 * frame / 48_000.0) * amplitude).toInt().toShort()
 
     private fun rms(samples: ShortArray): Double {
         var sum = 0.0
