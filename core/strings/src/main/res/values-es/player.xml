@@ -14,7 +14,11 @@
     <string name="player_back_to_return_to_audio_subtitles">Atrás para volver a Audio y subtítulos</string>
     <string name="player_back_to_return_to_the_movie">Atrás para volver a la película</string>
     <string name="player_no_audio_tracks">Sin pistas de audio</string>
-    <string name="player_dialogue_boost_unavailable">El realce de diálogos no está disponible para esta salida de audio</string>
+    <string name="player_audio_enhancement">Modo de audio</string>
+    <string name="player_audio_enhancement_off">Original</string>
+    <string name="player_audio_enhancement_dialogue">Diálogos</string>
+    <string name="player_audio_enhancement_night">Modo noche</string>
+    <string name="player_audio_enhancement_passthrough_unavailable">La mejora de audio no está disponible en pistas solo passthrough</string>
     <string name="player_subtitles">Subtítulos</string>
     <string name="player_language">Idioma</string>
     <string name="player_external_subtitles">Subtítulos externos</string>

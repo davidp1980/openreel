@@ -6,6 +6,7 @@ import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.strings.Texts
 import com.shieldstream.tv.strings.rememberTexts
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.VideoFit
@@ -96,6 +97,8 @@ fun TracksPanel(
     isLive: Boolean = false,
     videoFit: VideoFit = VideoFit.FIT,
     onCycleVideoFit: () -> Unit = {},
+    audioEnhancement: AudioEnhancementMode = AudioEnhancementMode.OFF,
+    onCycleAudioEnhancement: () -> Unit = {},
     onAudioSelected: (String?) -> Unit = {},
     onSubtitleSelected: (String?) -> Unit = {},
     onSubtitlesOff: () -> Unit = {},
@@ -181,21 +184,34 @@ fun TracksPanel(
                     )
                 }
             }
-            val playback = remember(videoFit, isLive) {
-                if (isLive) {
-                    emptyList()
-                } else {
-                    listOf(
+            val playback = remember(videoFit, isLive, audioEnhancement) {
+                buildList {
+                    if (!isLive) {
+                        add(
+                            TrackOption(
+                                key = "p_fit",
+                                title = texts.get(StringsR.string.player_video_fit),
+                                detail = when (videoFit) {
+                                    VideoFit.FIT -> texts.get(StringsR.string.player_video_fit_original)
+                                    VideoFit.ZOOM -> texts.get(StringsR.string.player_video_fit_zoom)
+                                    VideoFit.STRETCH -> texts.get(StringsR.string.player_video_fit_stretch)
+                                },
+                                selected = videoFit != VideoFit.FIT,
+                                onSelect = onCycleVideoFit,
+                            ),
+                        )
+                    }
+                    add(
                         TrackOption(
-                            key = "p_fit",
-                            title = texts.get(StringsR.string.player_video_fit),
-                            detail = when (videoFit) {
-                                VideoFit.FIT -> texts.get(StringsR.string.player_video_fit_original)
-                                VideoFit.ZOOM -> texts.get(StringsR.string.player_video_fit_zoom)
-                                VideoFit.STRETCH -> texts.get(StringsR.string.player_video_fit_stretch)
+                            key = "p_audio_enhancement",
+                            title = texts.get(StringsR.string.player_audio_enhancement),
+                            detail = when (audioEnhancement) {
+                                AudioEnhancementMode.OFF -> texts.get(StringsR.string.player_audio_enhancement_off)
+                                AudioEnhancementMode.DIALOGUE -> texts.get(StringsR.string.player_audio_enhancement_dialogue)
+                                AudioEnhancementMode.NIGHT -> texts.get(StringsR.string.player_audio_enhancement_night)
                             },
-                            selected = videoFit != VideoFit.FIT,
-                            onSelect = onCycleVideoFit,
+                            selected = audioEnhancement != AudioEnhancementMode.OFF,
+                            onSelect = onCycleAudioEnhancement,
                         ),
                     )
                 }

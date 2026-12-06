@@ -9,6 +9,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.lifecycle.viewModelScope
 import com.shieldstream.tv.domain.CatalogCacheRefresher
 import com.shieldstream.tv.domain.LiveDrmLicenseProvider
@@ -23,9 +24,11 @@ import com.shieldstream.tv.domain.SubtitleRepository
 import com.shieldstream.tv.domain.TrackMemoryRepository
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.WatchProgressRepository
+import com.shieldstream.tv.media.AudioEnhancementProcessor
 import com.shieldstream.tv.media.Media3Factory
 import com.shieldstream.tv.media.PlaybackPolicyProvider
 import com.shieldstream.tv.model.AudioCodec
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrType
@@ -368,12 +371,15 @@ class PlayerViewModelTest {
         videoFitFlow: Flow<VideoFit> = flowOf(VideoFit.FIT),
         trackMemory: TrackMemoryRepository = mockk(relaxed = true),
         sourceFileName: String? = null,
+        initialAudioEnhancement: AudioEnhancementMode = AudioEnhancementMode.OFF,
     ): Fixture {
         val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
         val bitrateMeters = mutableListOf<VideoBitrateMeter?>()
+        val audioProcessors = mutableListOf<AudioEnhancementProcessor?>()
         val media3Factory = mockk<Media3Factory>()
-        every { media3Factory.createPlayer(any(), any()) } answers {
+        every { media3Factory.createPlayer(any(), any(), any()) } answers {
             bitrateMeters += secondArg<VideoBitrateMeter?>()
+            audioProcessors += thirdArg<AudioEnhancementProcessor?>()
             players.create()
         }
         every { media3Factory.dataSourceFactory } returns mockk()
@@ -388,7 +394,7 @@ class PlayerViewModelTest {
             every { this@mockk.maxBufferSeconds } returns bufferSecondsFlow
             every { seekThumbnails } returns flowOf(false)
             every { autoNextEpisode } returns flowOf(autoNext)
-            every { dialogueBoost } returns flowOf(false)
+            every { audioEnhancement } returns flowOf(initialAudioEnhancement)
             every { videoFit } returns videoFitFlow
         }
         val profile = Profile(
@@ -399,6 +405,7 @@ class PlayerViewModelTest {
             spanishOnlySources = false,
             subtitlePreference = subtitlePreference,
             matchContentFrameRate = false,
+            audioEnhancement = initialAudioEnhancement,
         )
         val profiles = mockk<ProfileRepository> {
             every { active } returns MutableStateFlow(profile)
@@ -431,6 +438,7 @@ class PlayerViewModelTest {
             watchProgress = watchProgress,
             holder = holder,
             bitrateMeters = bitrateMeters,
+            audioProcessors = audioProcessors,
             viewModel = PlayerViewModel(
                 media3Factory = media3Factory,
                 playbackPolicies = playbackPolicies,
@@ -537,6 +545,64 @@ class PlayerViewModelTest {
         viewModel.onStop()
     }
 
+    @Test
+    fun `cycleAudioEnhancement cycles modes persists setting and updates processor live`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val fixture = fixture(
+            players = players,
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+        )
+        val viewModel = fixture.viewModel
+        viewModel.start()
+        yield()
+        assertEquals(1, players.count)
+
+        viewModel.cycleAudioEnhancement()
+        yield()
+        assertEquals(AudioEnhancementMode.DIALOGUE, viewModel.audioEnhancement.value)
+        coVerify { fixture.settings.setAudioEnhancement(AudioEnhancementMode.DIALOGUE) }
+        assertEquals(AudioEnhancementMode.DIALOGUE, fixture.audioProcessors.single()?.mode)
+
+        // Stereo live transition DIALOGUE -> NIGHT updates processor without recreating player.
+        viewModel.cycleAudioEnhancement()
+        yield()
+        assertEquals(AudioEnhancementMode.NIGHT, viewModel.audioEnhancement.value)
+        coVerify { fixture.settings.setAudioEnhancement(AudioEnhancementMode.NIGHT) }
+        assertEquals(AudioEnhancementMode.NIGHT, fixture.audioProcessors.single()?.mode)
+        assertEquals(1, players.count)
+
+        viewModel.cycleAudioEnhancement()
+        yield()
+        assertEquals(AudioEnhancementMode.OFF, viewModel.audioEnhancement.value)
+        coVerify { fixture.settings.setAudioEnhancement(AudioEnhancementMode.OFF) }
+        assertEquals(1, players.count)
+
+        viewModel.onStop()
+    }
+
+    @Test
+    fun `passthrough-only audio track shows notice when enhancement is active`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val fixture = fixture(
+            players = players,
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+            initialAudioEnhancement = AudioEnhancementMode.DIALOGUE,
+        )
+        val viewModel = fixture.viewModel
+        viewModel.start()
+        yield()
+
+        players.analyticsListener(0).onAudioTrackInitialized(
+            mockk(relaxed = true),
+            AudioSink.AudioTrackConfig(C.ENCODING_DTS, 48_000, 6, false, false, 0),
+        )
+
+        assertNotNull(viewModel.notice.value)
+        viewModel.onStop()
+    }
+
     private fun audioTracks(format: Format, selected: Boolean): Tracks {
         val group = Tracks.Group(
             TrackGroup("audio", format),
@@ -568,6 +634,7 @@ class PlayerViewModelTest {
         val watchProgress: WatchProgressRepository,
         val holder: SelectedContentHolder,
         val bitrateMeters: List<VideoBitrateMeter?>,
+        val audioProcessors: List<AudioEnhancementProcessor?>,
     )
 
     private class FakePlayers(private val tracks: Tracks) {
@@ -575,6 +642,7 @@ class PlayerViewModelTest {
         private val listeners = mutableListOf<Player.Listener?>()
         private val analyticsListeners = mutableListOf<AnalyticsListener?>()
         private val instances = mutableListOf<ExoPlayer>()
+        val count: Int get() = instances.size
 
         fun create(): ExoPlayer {
             val player = mockk<ExoPlayer>(relaxed = true)

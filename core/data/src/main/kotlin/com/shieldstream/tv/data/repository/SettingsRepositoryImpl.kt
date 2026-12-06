@@ -13,6 +13,7 @@ import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.enabledSourceProviders
 import com.shieldstream.tv.model.AudioCodec
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceProfile
 import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
@@ -122,11 +123,11 @@ class SettingsRepositoryImpl @Inject constructor(
         profiles.save(profiles.active.value.copy(matchContentFrameRate = enabled))
     }
 
-    override val dialogueBoost: Flow<Boolean> = profiles.active
-        .map { it.dialogueBoost }.distinctUntilChanged()
+    override val audioEnhancement: Flow<AudioEnhancementMode> = profiles.active
+        .map { it.audioEnhancement }.distinctUntilChanged()
 
-    override suspend fun setDialogueBoost(enabled: Boolean) {
-        profiles.save(profiles.active.value.copy(dialogueBoost = enabled))
+    override suspend fun setAudioEnhancement(mode: AudioEnhancementMode) {
+        profiles.save(profiles.active.value.copy(audioEnhancement = mode))
     }
 
     private val autoNextFlow = MutableStateFlow(prefs.getBoolean(KEY_AUTO_NEXT, true))

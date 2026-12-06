@@ -6,6 +6,7 @@ import android.content.Context
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.model.Profile
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitleColor
@@ -140,6 +141,7 @@ class ProfileRepositoryImpl @Inject constructor(
         val experimentalSubtitleSync: Boolean? = null,
         val matchContentFrameRate: Boolean? = null,
         val dialogueBoost: Boolean? = null,
+        val audioEnhancement: AudioEnhancementMode? = null,
         val maxAge: Int? = null,
     ) {
         fun toProfile(legacyFirst: Boolean, legacyOnly: Boolean, legacyHidden: Set<String>) = Profile(
@@ -159,7 +161,7 @@ class ProfileRepositoryImpl @Inject constructor(
             ).normalized(),
             experimentalSubtitleSync = experimentalSubtitleSync ?: true,
             matchContentFrameRate = matchContentFrameRate ?: true,
-            dialogueBoost = dialogueBoost ?: false,
+            audioEnhancement = audioEnhancement ?: if (dialogueBoost == true) AudioEnhancementMode.DIALOGUE else AudioEnhancementMode.OFF,
             maxAge = maxAge,
         )
 
@@ -184,7 +186,8 @@ class ProfileRepositoryImpl @Inject constructor(
                 subtitleApplyEmbeddedStyles = p.subtitleAppearance.applyEmbeddedStyles,
                 experimentalSubtitleSync = p.experimentalSubtitleSync,
                 matchContentFrameRate = p.matchContentFrameRate,
-                dialogueBoost = p.dialogueBoost,
+                dialogueBoost = p.audioEnhancement != AudioEnhancementMode.OFF,
+                audioEnhancement = p.audioEnhancement,
                 maxAge = p.maxAge,
             )
         }

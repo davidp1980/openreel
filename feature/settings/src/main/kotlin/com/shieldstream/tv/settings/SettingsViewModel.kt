@@ -22,6 +22,7 @@ import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.StremioAddons
 import com.shieldstream.tv.media.PlaybackPolicyProvider
 import com.shieldstream.tv.model.AudioCodec
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceCapabilities
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrPreference
@@ -258,11 +259,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setMatchContentFrameRate(enabled) }
     }
 
-    val dialogueBoost: StateFlow<Boolean> = settings.dialogueBoost
-        .stateIn(viewModelScope, SharingStarted.Eagerly, profiles.active.value.dialogueBoost)
+    val audioEnhancement: StateFlow<AudioEnhancementMode> = settings.audioEnhancement
+        .stateIn(viewModelScope, SharingStarted.Eagerly, profiles.active.value.audioEnhancement)
 
-    fun setDialogueBoost(enabled: Boolean) {
-        viewModelScope.launch { settings.setDialogueBoost(enabled) }
+    fun setAudioEnhancement(mode: AudioEnhancementMode) {
+        viewModelScope.launch { settings.setAudioEnhancement(mode) }
     }
 
     val switchFromPickedSource: StateFlow<Boolean> = settings.switchFromPickedSource

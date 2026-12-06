@@ -25,6 +25,7 @@ import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.media.Media3Factory
 import com.shieldstream.tv.media.PlaybackPolicyProvider
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.LiveChannelEntry
@@ -462,7 +463,7 @@ class PlayerViewModelLiveTest {
         val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
         val dataSourceFactory = mockk<DataSource.Factory>(relaxed = true)
         val media3Factory = mockk<Media3Factory>()
-        every { media3Factory.createPlayer(any(), any()) } answers { players.create() }
+        every { media3Factory.createPlayer(any(), any(), any()) } answers { players.create() }
         every { media3Factory.dataSourceFactory } returns dataSourceFactory
         val playbackPolicies = mockk<PlaybackPolicyProvider> {
             every { automatic() } returns policy
@@ -478,7 +479,7 @@ class PlayerViewModelLiveTest {
             every { maxBufferSeconds } returns flowOf(40)
             every { seekThumbnails } returns flowOf(true)
             every { autoNextEpisode } returns flowOf(true)
-            every { dialogueBoost } returns flowOf(false)
+            every { audioEnhancement } returns flowOf(AudioEnhancementMode.OFF)
         }
         val profile = Profile(
             id = "test",

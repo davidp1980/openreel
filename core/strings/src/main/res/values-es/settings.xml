@@ -122,8 +122,11 @@
     <string name="settings_items_per_home_row_explanation">Número máximo de elementos por fila. Seguir viendo siempre muestra todos.</string>
     <string name="settings_experimental_subtitle_sync">Sincronización experimental de subtítulos</string>
     <string name="settings_sync_demux_explanation">Usa subtítulos incrustados para ajustar las descargas. Desactívalo en dispositivos lentos; el mejor subtítulo seguirá descargándose y aplicándose automáticamente.</string>
-    <string name="settings_dialogue_boost">Realce de diálogos</string>
-    <string name="settings_dialogue_boost_explanation">Realza las frecuencias de la voz y reduce ligeramente los graves. Funciona con audio decodificado; depende de la salida de audio.</string>
+    <string name="settings_audio_enhancement">Mejora de audio</string>
+    <string name="settings_audio_enhancement_explanation">Refuerza los diálogos y nivela efectos fuertes en altavoces de TV. Decodifica pistas envolventes compatibles; Original conserva el passthrough.</string>
+    <string name="settings_audio_enhancement_off">Original</string>
+    <string name="settings_audio_enhancement_dialogue">Diálogos</string>
+    <string name="settings_audio_enhancement_night">Modo noche</string>
     <string name="settings_match_content_frame_rate">Igualar frecuencia de imagen</string>
     <string name="settings_match_content_frame_rate_explanation">Reduce los tirones. La pantalla puede quedarse brevemente en negro al iniciar la reproducción o cambiar de fuente.</string>
     <string name="settings_playback">Reproducción</string>

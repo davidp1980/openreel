@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.71] - 2026-12-06
+
+### Improved
+
+- **3-mode PCM audio enhancement (`AudioEnhancementProcessor`, `SmartPassthroughAudioSink`, `Media3Factory`, `SettingsScreen`, `PlayerTracks`, `PlayerViewModel`):** replace the legacy Android equalizer toggle with **Original**, **Dialogue**, and **Night mode** presets per profile (migrating legacy `dialogueBoost = true` to `Dialogue`), adding 5.1/7.1→2.0 center-focused downmix, dynamic range compression with makeup gain, soft limiting, automatic local PCM decoding when a device decoder is available, and live switching from the in-player Tracks panel.
+
 ## [1.0.70] - 2026-12-06
 
 ### Improved

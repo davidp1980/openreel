@@ -23,6 +23,7 @@ import com.shieldstream.tv.domain.IthilLibraryState
 import com.shieldstream.tv.ui.component.restartApp
 import com.shieldstream.tv.model.AppLanguage
 import com.shieldstream.tv.model.AudioCodec
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceCapabilities
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrPreference
@@ -128,7 +129,7 @@ fun SettingsScreen(
     val ithilUnlocked by viewModel.ithilUnlocked.collectAsStateWithLifecycle()
     val subtitleAppearance by viewModel.subtitleAppearance.collectAsStateWithLifecycle()
     val matchContentFrameRate by viewModel.matchContentFrameRate.collectAsStateWithLifecycle()
-    val dialogueBoost by viewModel.dialogueBoost.collectAsStateWithLifecycle()
+    val audioEnhancement by viewModel.audioEnhancement.collectAsStateWithLifecycle()
     val ithilUnlockedMessage = localizedStringResource(StringsR.string.settings_ithil_unlocked)
     BackHandler(enabled = ready?.editor == null, onBack = onBack)
     Box(
@@ -152,8 +153,8 @@ fun SettingsScreen(
                     onExperimentalSync = viewModel::setExperimentalSubtitleSync,
                     matchContentFrameRate = matchContentFrameRate,
                     onMatchContentFrameRate = viewModel::setMatchContentFrameRate,
-                    dialogueBoost = dialogueBoost,
-                    onDialogueBoost = viewModel::setDialogueBoost,
+                    audioEnhancement = audioEnhancement,
+                    onAudioEnhancement = viewModel::setAudioEnhancement,
                     subtitleAppearance = subtitleAppearance,
                     onSubtitleAppearance = viewModel::setSubtitleAppearance,
                     onOpenSetup = onOpenSetup,
@@ -207,8 +208,8 @@ private fun SettingsList(
     onExperimentalSync: (Boolean) -> Unit,
     matchContentFrameRate: Boolean,
     onMatchContentFrameRate: (Boolean) -> Unit,
-    dialogueBoost: Boolean,
-    onDialogueBoost: (Boolean) -> Unit,
+    audioEnhancement: AudioEnhancementMode,
+    onAudioEnhancement: (AudioEnhancementMode) -> Unit,
     subtitleAppearance: SubtitleAppearance,
     onSubtitleAppearance: (SubtitleAppearance) -> Unit,
     onOpenSetup: () -> Unit,
@@ -429,7 +430,7 @@ private fun SettingsList(
             item { SectionTitle("Idioma · Language") }
             item { LanguageCard(current = state.language, profileOverride = state.languageOverride, onApply = onLanguage) }
             item { SectionTitle(localizedStringResource(StringsR.string.settings_playback)) }
-            item { DialogueBoostCard(enabled = dialogueBoost, onChange = onDialogueBoost) }
+            item { AudioEnhancementCard(mode = audioEnhancement, onChange = onAudioEnhancement) }
             item { MatchContentFrameRateCard(enabled = matchContentFrameRate, onChange = onMatchContentFrameRate) }
             item { ExperimentalSyncCard(enabled = state.experimentalSubtitleSync, onChange = onExperimentalSync) }
             item {
@@ -1154,14 +1155,19 @@ private fun EpisodeNotificationsCard(viewModel: SettingsViewModel = hiltViewMode
 }
 
 @Composable
-private fun DialogueBoostCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun AudioEnhancementCard(mode: AudioEnhancementMode, onChange: (AudioEnhancementMode) -> Unit) {
+    val options = AudioEnhancementMode.entries
+    fun shift(delta: Int) {
+        val next = (options.indexOf(mode) + delta).coerceIn(options.indices)
+        onChange(options[next])
+    }
     FocusCard(
-        onClick = { onChange(!enabled) },
+        onClick = { onChange(mode.next()) },
         modifier = Modifier.onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (event.key) {
-                Key.DirectionLeft -> { onChange(true); true }
-                Key.DirectionRight -> { onChange(false); true }
+                Key.DirectionLeft -> { shift(-1); true }
+                Key.DirectionRight -> { shift(1); true }
                 else -> false
             }
         },
@@ -1169,12 +1175,12 @@ private fun DialogueBoostCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    localizedStringResource(StringsR.string.settings_dialogue_boost),
+                    localizedStringResource(StringsR.string.settings_audio_enhancement),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = Color.White,
                 )
                 Text(
-                    localizedStringResource(StringsR.string.settings_dialogue_boost_explanation),
+                    localizedStringResource(StringsR.string.settings_audio_enhancement_explanation),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                 )
@@ -1185,8 +1191,9 @@ private fun DialogueBoostCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
                     .background(Color.White.copy(alpha = 0.08f), AppShapes.Pill)
                     .padding(4.dp),
             ) {
-                SegmentOption(localizedStringResource(StringsR.string.settings_on), selected = enabled)
-                SegmentOption(localizedStringResource(StringsR.string.settings_off_9847b4), selected = !enabled)
+                SegmentOption(localizedStringResource(StringsR.string.settings_audio_enhancement_off), selected = mode == AudioEnhancementMode.OFF)
+                SegmentOption(localizedStringResource(StringsR.string.settings_audio_enhancement_dialogue), selected = mode == AudioEnhancementMode.DIALOGUE)
+                SegmentOption(localizedStringResource(StringsR.string.settings_audio_enhancement_night), selected = mode == AudioEnhancementMode.NIGHT)
             }
         }
     }

@@ -3,6 +3,7 @@ package com.shieldstream.tv.data.repository
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.Profile
 import com.shieldstream.tv.model.SubtitleAppearance
@@ -77,17 +78,33 @@ class ProfileRepositoryImplTest {
     }
 
     @Test
-    fun `dialogue boost preference persists across repository reloads`() {
+    fun `audio enhancement preference persists across repository reloads`() {
         val cleanup = mockk<ProfileDataCleaner>(relaxed = true)
         val texts = mockk<Texts>(relaxed = true)
         val repository = ProfileRepositoryImpl(context, cleanup, texts)
-        val profile = Profile(id = "dialogue", name = "Dialogue", avatar = 0, dialogueBoost = true)
+        val profile = Profile(id = "night", name = "Night", avatar = 0, audioEnhancement = AudioEnhancementMode.NIGHT)
         repository.save(profile)
         repository.select(profile.id)
 
         val reloaded = ProfileRepositoryImpl(context, cleanup, texts)
-        assertTrue(reloaded.active.value.dialogueBoost)
-        assertFalse(Profile(id = "default", name = "Default", avatar = 0).dialogueBoost)
+        assertEquals(AudioEnhancementMode.NIGHT, reloaded.active.value.audioEnhancement)
+        assertEquals(AudioEnhancementMode.OFF, Profile(id = "default", name = "Default", avatar = 0).audioEnhancement)
+    }
+
+    @Test
+    fun `legacy dialogueBoost true migrates to DIALOGUE audio enhancement mode`() {
+        val cleanup = mockk<ProfileDataCleaner>(relaxed = true)
+        val texts = mockk<Texts>(relaxed = true)
+        context.getSharedPreferences("profiles", Context.MODE_PRIVATE).edit()
+            .putString(
+                "list",
+                """[{"id":"legacy","name":"Legacy","avatar":0,"dialogueBoost":true}]""",
+            )
+            .putString("active", "legacy")
+            .commit()
+
+        val reloaded = ProfileRepositoryImpl(context, cleanup, texts)
+        assertEquals(AudioEnhancementMode.DIALOGUE, reloaded.active.value.audioEnhancement)
     }
 
     @Test

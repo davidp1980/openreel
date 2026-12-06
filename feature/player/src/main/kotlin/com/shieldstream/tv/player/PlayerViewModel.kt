@@ -15,10 +15,12 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import com.shieldstream.tv.domain.CatalogCacheRefresher
 import com.shieldstream.tv.domain.LiveDrmLicenseProvider
 import com.shieldstream.tv.domain.ResolveState
@@ -33,11 +35,13 @@ import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.ScrobbleAction
 import com.shieldstream.tv.domain.TrackMemoryRepository
 import com.shieldstream.tv.domain.TraktRepository
+import com.shieldstream.tv.media.AudioEnhancementProcessor
 import com.shieldstream.tv.media.AudioFormatInspector
 import com.shieldstream.tv.media.Media3Factory
 import com.shieldstream.tv.media.PlaybackPolicyProvider
 import com.shieldstream.tv.media.VideoFormatInspector
 import androidx.media3.common.PlaybackException
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.ExternalSubtitle
 import com.shieldstream.tv.model.LiveChannelEntry
 import com.shieldstream.tv.model.PlaybackAudioInfo
@@ -132,8 +136,11 @@ class PlayerViewModel @Inject constructor(
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
-    private var dialogueBoostEnabled = profiles.active.value.dialogueBoost
-    private var dialogueBoostController: DialogueBoostController? = null
+    private val _audioEnhancement = MutableStateFlow(profiles.active.value.audioEnhancement)
+    val audioEnhancement: StateFlow<AudioEnhancementMode> = _audioEnhancement.asStateFlow()
+    private var activeAudioEnhancement: AudioEnhancementProcessor? = null
+    private var activeAudioIsPassthrough: Boolean = false
+    private var passthroughNoticeShown: Boolean = false
 
     private val playbackSnapshot = holder.playback.value
     private var queueSnapshot = playbackSnapshot?.sources.orEmpty()
@@ -208,6 +215,10 @@ class PlayerViewModel @Inject constructor(
     fun cycleVideoFit() {
         val next = videoFit.value.next()
         viewModelScope.launch { settings.setVideoFit(next) }
+    }
+
+    fun cycleAudioEnhancement() {
+        applyAudioEnhancement(_audioEnhancement.value.next(), persist = true)
     }
 
     private var nextUpDismissed = false
@@ -289,21 +300,37 @@ class PlayerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            settings.dialogueBoost.collect { enabled ->
-                dialogueBoostEnabled = enabled
-                dialogueBoostController?.setEnabled(enabled)
+            settings.audioEnhancement.collect { mode ->
+                applyAudioEnhancement(mode, persist = false)
             }
         }
     }
 
-    private fun onDialogueBoostUnavailable() {
-        _notice.value = texts.get(StringsR.string.player_dialogue_boost_unavailable)
+    private fun applyAudioEnhancement(next: AudioEnhancementMode, persist: Boolean) {
+        val previous = _audioEnhancement.value
+        if (next == previous) return
+        _audioEnhancement.value = next
+        passthroughNoticeShown = false
+        if (persist) {
+            viewModelScope.launch { settings.setAudioEnhancement(next) }
+        }
+        activeAudioEnhancement?.mode = next
+
+        val current = _player.value
+        val url = resolvedUrl
+        val toggledOffBoundary = (previous == AudioEnhancementMode.OFF) != (next == AudioEnhancementMode.OFF)
+        val activeChannels = _audioInfo.value?.channelCount ?: 2
+        if (toggledOffBoundary && (activeAudioIsPassthrough || activeChannels > 2) &&
+            current != null && url != null && playbackVisible
+        ) {
+            resumePositionMs = if (isLive) C.TIME_UNSET else current.currentPosition
+            trackSelectionToRestore = current.trackSelectionParameters
+            launchPlayer(url, resumePositionMs)
+        }
     }
 
     private fun releasePlayer(player: ExoPlayer) {
         player.playWhenReady = false
-        dialogueBoostController?.close()
-        dialogueBoostController = null
         player.release()
     }
 
@@ -313,6 +340,8 @@ class PlayerViewModel @Inject constructor(
         _videoInfo.value = null
         _audioInfo.value = null
         activeBitrateMeter = null
+        activeAudioEnhancement = null
+        activeAudioIsPassthrough = false
         current?.let(::releasePlayer)
     }
 
@@ -707,6 +736,8 @@ class PlayerViewModel @Inject constructor(
                 _videoInfo.value = null
                 _audioInfo.value = null
                 activeBitrateMeter = null
+                activeAudioEnhancement = null
+                activeAudioIsPassthrough = false
             }
             releasePlayer(player)
             resolvedUrl = null
@@ -873,7 +904,8 @@ class PlayerViewModel @Inject constructor(
         if (matchContentFrameRate && !isLive) trace("frame_rate_probe_finished", "rate=$earlyFrameRate")
         if (!playbackVisible || generation != playerGeneration) return
         val bitrateMeter = VideoBitrateMeter()
-        val player = media3Factory.createPlayer(policy, bitrateMeter)
+        val audioEnhancement = AudioEnhancementProcessor(_audioEnhancement.value)
+        val player = media3Factory.createPlayer(policy, bitrateMeter, audioEnhancement)
         trace("player_created")
         if (matchContentFrameRate) {
             // PlayerScreen coordinates non-seamless Activity and surface display-mode changes.
@@ -883,9 +915,9 @@ class PlayerViewModel @Inject constructor(
             player.release()
             return
         }
-        dialogueBoostController = DialogueBoostController(player, ::onDialogueBoostUnavailable).also { controller ->
-            if (dialogueBoostEnabled) controller.setEnabled(true)
-        }
+        activeAudioEnhancement = audioEnhancement
+        activeAudioIsPassthrough = false
+        passthroughNoticeShown = false
         _videoInfo.value = null
         _audioInfo.value = null
         var activeDecoderName: String? = null
@@ -925,6 +957,21 @@ class PlayerViewModel @Inject constructor(
                     if (!isActivePlayer()) return
                     activeAudioFormat = format
                     _audioInfo.value = AudioFormatInspector.inspect(format)
+                }
+
+                override fun onAudioTrackInitialized(
+                    eventTime: AnalyticsListener.EventTime,
+                    audioTrackConfig: AudioSink.AudioTrackConfig,
+                ) {
+                    if (!isActivePlayer()) return
+                    activeAudioIsPassthrough = !Util.isEncodingLinearPcm(audioTrackConfig.encoding)
+                    if (activeAudioIsPassthrough &&
+                        _audioEnhancement.value != AudioEnhancementMode.OFF &&
+                        !passthroughNoticeShown
+                    ) {
+                        passthroughNoticeShown = true
+                        _notice.value = texts.get(StringsR.string.player_audio_enhancement_passthrough_unavailable)
+                    }
                 }
 
                 override fun onDroppedVideoFrames(

@@ -1,5 +1,6 @@
 package com.shieldstream.tv.media
 
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.PlaybackPolicy
 import com.shieldstream.tv.model.VideoBitrateMeter
@@ -12,6 +13,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -20,6 +22,8 @@ import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import okhttp3.OkHttpClient
@@ -34,6 +38,7 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import com.shieldstream.tv.media.av1.Dav1dVideoRenderer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,9 +61,13 @@ class Media3Factory @Inject constructor(
     val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpDataSourceFactory)
 
     fun createPlayer(policy: PlaybackPolicy): ExoPlayer =
-        createPlayer(policy, bitrateMeter = null)
+        createPlayer(policy, bitrateMeter = null, audioEnhancement = null)
 
-    fun createPlayer(policy: PlaybackPolicy, bitrateMeter: VideoBitrateMeter?): ExoPlayer {
+    fun createPlayer(
+        policy: PlaybackPolicy,
+        bitrateMeter: VideoBitrateMeter? = null,
+        audioEnhancement: AudioEnhancementProcessor? = null,
+    ): ExoPlayer {
         val codecSelector = MediaCodecSelector { mimeType, secure, tunneling ->
             val infos = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
             if (mimeType == MimeTypes.VIDEO_DOLBY_VISION) {
@@ -68,7 +77,7 @@ class Media3Factory @Inject constructor(
             }
         }
 
-        val renderersFactory = ShieldRenderersFactory(context, bitrateMeter)
+        val renderersFactory = ShieldRenderersFactory(context, bitrateMeter, audioEnhancement)
             .setEnableDecoderFallback(true)
             .setMediaCodecSelector(codecSelector)
 
@@ -118,7 +127,36 @@ class Media3Factory @Inject constructor(
 private class ShieldRenderersFactory(
     context: Context,
     private val bitrateMeter: VideoBitrateMeter?,
+    private val audioEnhancement: AudioEnhancementProcessor?,
 ) : DefaultRenderersFactory(context) {
+    private val localDecoderCache = ConcurrentHashMap<String, Boolean>()
+
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioOutputPlaybackParameters: Boolean,
+    ): AudioSink {
+        val processors = if (audioEnhancement != null) arrayOf<AudioProcessor>(audioEnhancement) else emptyArray()
+        val defaultSink = DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
+            .setAudioProcessors(processors)
+            .build()
+        if (audioEnhancement == null) return defaultSink
+        return SmartPassthroughAudioSink(
+            delegate = defaultSink,
+            preferPcm = { audioEnhancement.mode != AudioEnhancementMode.OFF },
+            hasLocalDecoder = ::hasLocalAudioDecoder,
+        )
+    }
+
+    private fun hasLocalAudioDecoder(mimeType: String): Boolean =
+        localDecoderCache.getOrPut(mimeType) {
+            runCatching {
+                MediaCodecUtil.getDecoderInfos(mimeType, false, false).isNotEmpty()
+            }.getOrDefault(false)
+        }
+
     override fun buildVideoRenderers(
         context: Context,
         extensionRendererMode: Int,

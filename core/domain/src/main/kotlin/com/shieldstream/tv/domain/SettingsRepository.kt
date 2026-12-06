@@ -1,6 +1,7 @@
 package com.shieldstream.tv.domain
 
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.SourceExclusions
@@ -61,8 +62,8 @@ interface SettingsRepository {
     val matchContentFrameRate: Flow<Boolean>
     suspend fun setMatchContentFrameRate(enabled: Boolean)
 
-    val dialogueBoost: Flow<Boolean>
-    suspend fun setDialogueBoost(enabled: Boolean)
+    val audioEnhancement: Flow<AudioEnhancementMode>
+    suspend fun setAudioEnhancement(mode: AudioEnhancementMode)
 
     val autoNextEpisode: Flow<Boolean>
     suspend fun setAutoNextEpisode(enabled: Boolean)

@@ -119,6 +119,7 @@ fun PlayerScreen(
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val subtitleAppearance by viewModel.subtitleAppearance.collectAsStateWithLifecycle()
     val videoFit by viewModel.videoFit.collectAsStateWithLifecycle()
+    val audioEnhancement by viewModel.audioEnhancement.collectAsStateWithLifecycle()
     val rawThumbnailsEnabled by viewModel.seekThumbnails.collectAsStateWithLifecycle()
     val liveChannelIndex by viewModel.liveChannelIndex.collectAsStateWithLifecycle()
     val liveChannels = viewModel.liveChannels
@@ -771,6 +772,8 @@ fun PlayerScreen(
                     isLive = isLive,
                     videoFit = videoFit,
                     onCycleVideoFit = viewModel::cycleVideoFit,
+                    audioEnhancement = audioEnhancement,
+                    onCycleAudioEnhancement = viewModel::cycleAudioEnhancement,
                     onAudioSelected = viewModel::rememberAudioLanguage,
                     onSubtitleSelected = viewModel::rememberSubtitleLanguage,
                     onSubtitlesOff = viewModel::rememberSubtitlesOff,
