@@ -8,6 +8,7 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.lifecycle.viewModelScope
 import com.shieldstream.tv.domain.CatalogCacheRefresher
 import com.shieldstream.tv.domain.LiveDrmLicenseProvider
@@ -24,10 +25,12 @@ import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.media.Media3Factory
 import com.shieldstream.tv.media.PlaybackPolicyProvider
+import com.shieldstream.tv.model.AudioCodec
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.MediaType
+import com.shieldstream.tv.model.PlaybackAudioInfo
 import com.shieldstream.tv.model.PlaybackMedia
 import com.shieldstream.tv.model.PlaybackPolicy
 import com.shieldstream.tv.model.Profile
@@ -462,6 +465,88 @@ class PlayerViewModelTest {
         fileName = fileName,
     )
 
+    @Test
+    fun `audioInfo updates on input format change and resets on stop`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val viewModel = fixture(
+            players = players,
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+        ).viewModel
+        viewModel.start()
+        yield()
+
+        val format = Format.Builder()
+            .setId("a1")
+            .setSampleMimeType(MimeTypes.AUDIO_E_AC3_JOC)
+            .setChannelCount(6)
+            .build()
+        players.analyticsListener(0).onAudioInputFormatChanged(mockk(relaxed = true), format, null)
+
+        assertEquals(
+            PlaybackAudioInfo(codec = AudioCodec.DOLBY_DIGITAL_PLUS, isAtmos = true, channelCount = 6),
+            viewModel.audioInfo.value,
+        )
+
+        viewModel.onStop()
+        assertNull(viewModel.audioInfo.value)
+    }
+
+    @Test
+    fun `audioInfo updates on audio track switch and preserves richer active format on subtitle change`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val viewModel = fixture(
+            players = players,
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+        ).viewModel
+        viewModel.start()
+        yield()
+
+        val activeDtsFormat = Format.Builder()
+            .setId("a1")
+            .setSampleMimeType(MimeTypes.AUDIO_DTS_HD)
+            .setChannelCount(8)
+            .build()
+        players.analyticsListener(0).onAudioInputFormatChanged(mockk(relaxed = true), activeDtsFormat, null)
+
+        // Subtitle-only track change where audio track keeps same id and mime type.
+        val trackGroupSameAudio = Format.Builder()
+            .setId("a1")
+            .setSampleMimeType(MimeTypes.AUDIO_DTS_HD)
+            .setChannelCount(6)
+            .build()
+        players.listener(0).onTracksChanged(audioTracks(trackGroupSameAudio, selected = true))
+        assertEquals(
+            PlaybackAudioInfo(codec = AudioCodec.DTS_HD, isAtmos = false, channelCount = 8),
+            viewModel.audioInfo.value,
+        )
+
+        // Switching to a different audio track updates audioInfo immediately.
+        val newAudioTrack = Format.Builder()
+            .setId("a2")
+            .setSampleMimeType(MimeTypes.AUDIO_AAC)
+            .setChannelCount(2)
+            .build()
+        players.listener(0).onTracksChanged(audioTracks(newAudioTrack, selected = true))
+        assertEquals(
+            PlaybackAudioInfo(codec = AudioCodec.AAC, isAtmos = false, channelCount = 2),
+            viewModel.audioInfo.value,
+        )
+
+        viewModel.onStop()
+    }
+
+    private fun audioTracks(format: Format, selected: Boolean): Tracks {
+        val group = Tracks.Group(
+            TrackGroup("audio", format),
+            false,
+            intArrayOf(C.FORMAT_HANDLED),
+            booleanArrayOf(selected),
+        )
+        return Tracks(listOf(group))
+    }
+
     private fun spanishTextTracks(): Tracks {
         val format = Format.Builder()
             .setId("spanish-subtitles")
@@ -488,6 +573,7 @@ class PlayerViewModelTest {
     private class FakePlayers(private val tracks: Tracks) {
         val parameters = mutableListOf<TrackSelectionParameters>()
         private val listeners = mutableListOf<Player.Listener?>()
+        private val analyticsListeners = mutableListOf<AnalyticsListener?>()
         private val instances = mutableListOf<ExoPlayer>()
 
         fun create(): ExoPlayer {
@@ -496,8 +582,10 @@ class PlayerViewModelTest {
             var selection = TrackSelectionParameters.DEFAULT
             parameters += selection
             listeners += null
+            analyticsListeners += null
             val index = parameters.lastIndex
             val listener = slot<Player.Listener>()
+            val analyticsListener = slot<AnalyticsListener>()
             every { player.trackSelectionParameters } answers { selection }
             every { player.trackSelectionParameters = any() } answers {
                 selection = firstArg()
@@ -510,12 +598,20 @@ class PlayerViewModelTest {
             every { player.addListener(capture(listener)) } answers {
                 listeners[index] = listener.captured
             }
+            every { player.addAnalyticsListener(capture(analyticsListener)) } answers {
+                analyticsListeners[index] = analyticsListener.captured
+            }
             return player
         }
 
         fun listener(index: Int): Player.Listener {
             assertNotNull(listeners[index])
             return listeners[index]!!
+        }
+
+        fun analyticsListener(index: Int): AnalyticsListener {
+            assertNotNull(analyticsListeners[index])
+            return analyticsListeners[index]!!
         }
 
         fun player(index: Int): ExoPlayer = instances[index]

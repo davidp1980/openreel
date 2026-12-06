@@ -37,6 +37,7 @@ object VideoFormatInspector {
             },
             hardwareDecode = decoderName?.let { !isSoftwareDecoder(it) },
             decoderName = decoderName,
+            dolbyVisionFallbackToHdr10 = !softwareWithoutHdr && dolbyVisionProfile7,
         )
     }
 

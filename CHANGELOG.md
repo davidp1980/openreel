@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.70] - 2026-12-06
+
+### Improved
+
+- **Active audio and explicit dynamic-range badges in player (`AudioFormatInspector`, `VideoFormatInspector`, `PlaybackMediaBadges`, `PlayerViewModel`, `PlayerScreen`):** display the active audio track format and channels (e.g. `DD+ Atmos 5.1`, `TrueHD 7.1`, `AAC 2.0`) to the left of the video bitrate, show `SDR` explicitly instead of omitting it, and distinguish Dolby Vision Profile 7 base-layer fallback as `DV → HDR10`.
+
 ## [1.0.69] - 2026-12-05
 
 ### Fixed

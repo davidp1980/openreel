@@ -33,12 +33,14 @@ import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.ScrobbleAction
 import com.shieldstream.tv.domain.TrackMemoryRepository
 import com.shieldstream.tv.domain.TraktRepository
+import com.shieldstream.tv.media.AudioFormatInspector
 import com.shieldstream.tv.media.Media3Factory
 import com.shieldstream.tv.media.PlaybackPolicyProvider
 import com.shieldstream.tv.media.VideoFormatInspector
 import androidx.media3.common.PlaybackException
 import com.shieldstream.tv.model.ExternalSubtitle
 import com.shieldstream.tv.model.LiveChannelEntry
+import com.shieldstream.tv.model.PlaybackAudioInfo
 import com.shieldstream.tv.model.PlaybackBitrate
 import com.shieldstream.tv.model.PlaybackFileName
 import com.shieldstream.tv.model.PlaybackVideoInfo
@@ -120,6 +122,9 @@ class PlayerViewModel @Inject constructor(
 
     private val _videoInfo = MutableStateFlow<PlaybackVideoInfo?>(null)
     val videoInfo: StateFlow<PlaybackVideoInfo?> = _videoInfo.asStateFlow()
+
+    private val _audioInfo = MutableStateFlow<PlaybackAudioInfo?>(null)
+    val audioInfo: StateFlow<PlaybackAudioInfo?> = _audioInfo.asStateFlow()
 
     private val _uiState = MutableStateFlow<PlayerUiState>(PlayerUiState.Resolving(texts.get(StringsR.string.player_preparing), 1, 1))
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -306,6 +311,7 @@ class PlayerViewModel @Inject constructor(
         val current = _player.value
         _player.value = null
         _videoInfo.value = null
+        _audioInfo.value = null
         activeBitrateMeter = null
         current?.let(::releasePlayer)
     }
@@ -699,6 +705,7 @@ class PlayerViewModel @Inject constructor(
             if (_player.value === player) {
                 _player.value = null
                 _videoInfo.value = null
+                _audioInfo.value = null
                 activeBitrateMeter = null
             }
             releasePlayer(player)
@@ -880,7 +887,9 @@ class PlayerViewModel @Inject constructor(
             if (dialogueBoostEnabled) controller.setEnabled(true)
         }
         _videoInfo.value = null
+        _audioInfo.value = null
         var activeDecoderName: String? = null
+        var activeAudioFormat: Format? = null
         val diagnostics = PlaybackDiagnostics()
         fun isActivePlayer(): Boolean = _player.value === player && generation == playerGeneration
         fun updateVideoInfo(format: Format? = player.videoFormat) {
@@ -906,6 +915,16 @@ class PlayerViewModel @Inject constructor(
                 ) {
                     if (!isActivePlayer()) return
                     _videoInfo.value = VideoFormatInspector.inspect(format, activeDecoderName)
+                }
+
+                override fun onAudioInputFormatChanged(
+                    eventTime: AnalyticsListener.EventTime,
+                    format: Format,
+                    decoderReuseEvaluation: DecoderReuseEvaluation?,
+                ) {
+                    if (!isActivePlayer()) return
+                    activeAudioFormat = format
+                    _audioInfo.value = AudioFormatInspector.inspect(format)
                 }
 
                 override fun onDroppedVideoFrames(
@@ -939,6 +958,10 @@ class PlayerViewModel @Inject constructor(
                     if (playbackState == Player.STATE_READY) {
                         diagnostics.onReady(player.currentPosition)
                         updateVideoInfo()
+                        if (activeAudioFormat == null) {
+                            _audioInfo.value = (player.audioFormat ?: selectedAudioFormat(player.currentTracks))
+                                ?.let(AudioFormatInspector::inspect)
+                        }
                         applyRememberedAudio(player, player.currentTracks)
                         preferCastellanoTrack(player, player.currentTracks)
                         subtitleCoordinator.onPlayerReady(player, player.currentTracks)
@@ -1005,6 +1028,18 @@ class PlayerViewModel @Inject constructor(
 
                 override fun onTracksChanged(tracks: Tracks) {
                     if (!isActivePlayer()) return
+                    val selectedAudio = selectedAudioFormat(tracks)
+                    if (selectedAudio == null) {
+                        activeAudioFormat = null
+                        _audioInfo.value = null
+                    } else if (
+                        activeAudioFormat == null ||
+                        selectedAudio.id != activeAudioFormat?.id ||
+                        selectedAudio.sampleMimeType != activeAudioFormat?.sampleMimeType
+                    ) {
+                        activeAudioFormat = null
+                        _audioInfo.value = AudioFormatInspector.inspect(selectedAudio)
+                    }
                     subtitleCoordinator.onTracksChanged(player, tracks)
                     applyRememberedAudio(player, tracks)
                     if (!isLive && checkPlayableAudio(player, tracks)) return
@@ -1031,6 +1066,16 @@ class PlayerViewModel @Inject constructor(
             player.prepare()
             trace("player_prepared")
         }
+    }
+
+    private fun selectedAudioFormat(tracks: Tracks): Format? {
+        for (group in tracks.groups) {
+            if (group.type != C.TRACK_TYPE_AUDIO) continue
+            for (i in 0 until group.length) {
+                if (group.isTrackSelected(i)) return group.getTrackFormat(i)
+            }
+        }
+        return null
     }
 
     private fun applyRememberedAudio(player: ExoPlayer, tracks: Tracks) {

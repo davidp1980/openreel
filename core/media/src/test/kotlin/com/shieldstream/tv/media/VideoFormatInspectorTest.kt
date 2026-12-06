@@ -28,6 +28,7 @@ class VideoFormatInspectorTest {
         assertEquals(HdrType.HDR10, info.hdrType)
         assertEquals(VideoCodec.HEVC, info.codec)
         assertTrue(info.hardwareDecode == true)
+        assertFalse(info.dolbyVisionFallbackToHdr10)
     }
 
     @Test
@@ -42,6 +43,7 @@ class VideoFormatInspectorTest {
 
         assertEquals(HdrType.HDR10, info.hdrType)
         assertEquals(VideoCodec.HEVC, info.codec)
+        assertTrue(info.dolbyVisionFallbackToHdr10)
     }
 
     @Test
@@ -55,6 +57,7 @@ class VideoFormatInspectorTest {
         )
 
         assertEquals(HdrType.DOLBY_VISION, info.hdrType)
+        assertFalse(info.dolbyVisionFallbackToHdr10)
     }
 
     @Test
@@ -70,6 +73,7 @@ class VideoFormatInspectorTest {
 
         assertEquals(HdrType.HDR10, info.hdrType)
         assertEquals(VideoCodec.AV1, info.codec)
+        assertFalse(info.dolbyVisionFallbackToHdr10)
     }
 
     @Test
@@ -85,6 +89,7 @@ class VideoFormatInspectorTest {
         assertEquals(HdrType.SDR, info.hdrType)
         assertEquals(VideoCodec.AV1, info.codec)
         assertFalse(info.hardwareDecode == true)
+        assertFalse(info.dolbyVisionFallbackToHdr10)
     }
 
     @Test
@@ -98,6 +103,7 @@ class VideoFormatInspectorTest {
 
         assertEquals(HdrType.HLG, info.hdrType)
         assertEquals(null, info.hardwareDecode)
+        assertFalse(info.dolbyVisionFallbackToHdr10)
     }
 
     @Test

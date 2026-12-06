@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextOverflow
+import com.shieldstream.tv.model.PlaybackAudioInfo
 import com.shieldstream.tv.model.PlaybackVideoInfo
 import android.app.Activity
 import android.content.Context
@@ -107,6 +108,7 @@ fun PlayerScreen(
 ) {
     val player by viewModel.player.collectAsStateWithLifecycle()
     val videoInfo by viewModel.videoInfo.collectAsStateWithLifecycle()
+    val audioInfo by viewModel.audioInfo.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val title by viewModel.title.collectAsStateWithLifecycle()
     val fileName by viewModel.fileName.collectAsStateWithLifecycle()
@@ -668,6 +670,7 @@ fun PlayerScreen(
                     channelBadge = channelBadge,
                     logoUrl = currentLiveChannel?.logoUrl,
                     videoInfo = videoInfo,
+                    audioInfo = audioInfo,
                     bitrateLabel = bitrateBps?.let(PlaybackBitrate::format),
                     playback = playback,
                     scrubMs = scrubMs,
@@ -990,6 +993,7 @@ private fun ControlsOverlay(
     channelBadge: String?,
     logoUrl: String?,
     videoInfo: PlaybackVideoInfo?,
+    audioInfo: PlaybackAudioInfo?,
     bitrateLabel: String?,
     playback: PlaybackState,
     scrubMs: Long?,
@@ -1037,9 +1041,9 @@ private fun ControlsOverlay(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (videoInfo != null || bitrateLabel != null) {
+            if (videoInfo != null || audioInfo != null || bitrateLabel != null) {
                 Spacer(Modifier.height(8.dp))
-                PlaybackMediaBadges(info = videoInfo, bitrateLabel = bitrateLabel)
+                PlaybackMediaBadges(info = videoInfo, audioInfo = audioInfo, bitrateLabel = bitrateLabel)
             }
         }
         Column(

@@ -6,4 +6,5 @@ data class PlaybackVideoInfo(
     val codec: VideoCodec?,
     val hardwareDecode: Boolean?,
     val decoderName: String?,
+    val dolbyVisionFallbackToHdr10: Boolean = false,
 )
