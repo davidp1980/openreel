@@ -139,7 +139,6 @@ private class ShieldRenderersFactory(
         val processors = if (audioEnhancement != null) arrayOf<AudioProcessor>(audioEnhancement) else emptyArray()
         val defaultSink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
-            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
             .setAudioProcessors(processors)
             .build()
         if (audioEnhancement == null) return defaultSink
