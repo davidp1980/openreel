@@ -99,13 +99,17 @@ class CatalogRepositoryAgeLimitTest {
     fun `home trending search recommendations and item lookups hide age-prohibited and unrated covers`() = runTest {
         val movieQueries = mutableListOf<Map<String, String>>()
         val tmdb = mockTmdbWithRatings(movieQueries)
-        coEvery { tmdb.search("tmdb-key", "test") } returns TmdbSearchResponse(
+        coEvery { tmdb.searchMovies("tmdb-key", "test") } returns TmdbPaginated(
             results = listOf(
-                TmdbSearchResultDto(id = 1, media_type = "movie", title = "Safe G", poster_path = "/1.jpg", genre_ids = listOf(16)),
-                TmdbSearchResultDto(id = 3, media_type = "movie", title = "Blocked 13", poster_path = "/3.jpg", genre_ids = listOf(16)),
-                TmdbSearchResultDto(id = 4, media_type = "movie", title = "Unrated", poster_path = "/4.jpg", genre_ids = listOf(16)),
-                TmdbSearchResultDto(id = 10, media_type = "tv", name = "Safe TV-Y", poster_path = "/10.jpg", genre_ids = listOf(10762)),
-                TmdbSearchResultDto(id = 11, media_type = "tv", name = "Blocked TV-14", poster_path = "/11.jpg", genre_ids = listOf(10762)),
+                TmdbMovieDto(id = 1, title = "Safe G", poster_path = "/1.jpg", genre_ids = listOf(16), vote_count = 100),
+                TmdbMovieDto(id = 3, title = "Blocked 13", poster_path = "/3.jpg", genre_ids = listOf(16), vote_count = 100),
+                TmdbMovieDto(id = 4, title = "Unrated", poster_path = "/4.jpg", genre_ids = listOf(16), vote_count = 100),
+            ),
+        )
+        coEvery { tmdb.searchTv("tmdb-key", "test") } returns TmdbPaginated(
+            results = listOf(
+                TmdbTvDto(id = 10, name = "Safe TV-Y", poster_path = "/10.jpg", genre_ids = listOf(10762), vote_count = 50),
+                TmdbTvDto(id = 11, name = "Blocked TV-14", poster_path = "/11.jpg", genre_ids = listOf(10762), vote_count = 50),
             ),
         )
         coEvery { tmdb.movieRecommendations(1, "tmdb-key") } returns TmdbPaginated(

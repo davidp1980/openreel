@@ -118,6 +118,22 @@ interface TmdbApi {
         @Query("query") query: String,
     ): TmdbSearchResponse
 
+    @GET("3/search/movie")
+    suspend fun searchMovies(
+        @Query("api_key") key: String,
+        @Query("query") query: String,
+        @Query("include_adult") includeAdult: Boolean = false,
+        @Query("page") page: Int = 1,
+    ): TmdbPaginated<TmdbMovieDto>
+
+    @GET("3/search/tv")
+    suspend fun searchTv(
+        @Query("api_key") key: String,
+        @Query("query") query: String,
+        @Query("include_adult") includeAdult: Boolean = false,
+        @Query("page") page: Int = 1,
+    ): TmdbPaginated<TmdbTvDto>
+
     @GET("3/movie/{id}")
     suspend fun movieDetails(
         @Path("id") id: Int,

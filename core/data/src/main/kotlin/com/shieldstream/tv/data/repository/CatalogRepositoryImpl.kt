@@ -7,6 +7,10 @@ import com.shieldstream.tv.strings.titleResource
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import com.shieldstream.tv.domain.SearchCandidate
+import com.shieldstream.tv.domain.SearchRanking
 import com.shieldstream.tv.domain.SourceProvider
 import com.shieldstream.tv.model.Lang
 import android.net.Uri
@@ -464,12 +468,48 @@ class CatalogRepositoryImpl @Inject constructor(
             tmdb.trendingAll(key).results.mapNotNull { it.toCatalogItemOrNull() }.filter { it.posterUrl != null }
         }
 
-    override suspend fun search(query: String): List<CatalogItem> =
-        tmdb.search(key, query).results
-            .filter { !kids || it.genre_ids.any { g -> g in KIDS_GENRES } }
-            .mapNotNull { it.toCatalogItemOrNull() } // descarta personas
-            .filter { it.posterUrl != null }
+    override suspend fun search(query: String): List<CatalogItem> = coroutineScope {
+        val moviesDeferred = async {
+            runCatching { tmdb.searchMovies(key, query) }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+        val tvDeferred = async {
+            runCatching { tmdb.searchTv(key, query) }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+        val moviesResult = moviesDeferred.await()
+        val tvResult = tvDeferred.await()
+
+        if (moviesResult.isFailure && tvResult.isFailure) {
+            throw moviesResult.exceptionOrNull() ?: tvResult.exceptionOrNull()!!
+        }
+
+        val movieCandidates = moviesResult.getOrNull()?.results.orEmpty()
+            .filter { (!kids || it.genre_ids.any { g -> g in KIDS_GENRES }) && it.poster_path != null }
+            .map { dto ->
+                SearchCandidate(
+                    value = dto.toCatalogItem(),
+                    title = dto.title,
+                    originalTitle = dto.original_title,
+                    popularity = dto.popularity,
+                    voteCount = dto.vote_count,
+                )
+            }
+        val tvCandidates = tvResult.getOrNull()?.results.orEmpty()
+            .filter { (!kids || it.genre_ids.any { g -> g in KIDS_GENRES }) && it.poster_path != null }
+            .map { dto ->
+                SearchCandidate(
+                    value = dto.toCatalogItem(),
+                    title = dto.name,
+                    originalTitle = dto.original_name,
+                    popularity = dto.popularity,
+                    voteCount = dto.vote_count,
+                )
+            }
+
+        SearchRanking.rank(query, movieCandidates + tvCandidates)
             .filterAllowedByAge(ageLimit)
+    }
 
     private suspend fun kidsMovies(extra: Map<String, String>, genres: String = "16|10751"): List<CatalogItem> =
         tmdb.discoverMovieQuery(

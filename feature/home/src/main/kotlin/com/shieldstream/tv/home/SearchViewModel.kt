@@ -8,6 +8,7 @@ import com.shieldstream.tv.domain.CatalogRepository
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.model.CatalogItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,13 +71,22 @@ class SearchViewModel @Inject constructor(
             return
         }
         searchJob = viewModelScope.launch {
-            delay(450)
-            _uiState.value = SearchUiState.Loading
+            delay(SEARCH_DEBOUNCE_MS)
+            if (_uiState.value !is SearchUiState.Results) {
+                _uiState.value = SearchUiState.Loading
+            }
             runCatching { catalogRepository.search(q) }
                 .onSuccess { items ->
                     _uiState.value = if (items.isEmpty()) SearchUiState.Empty(q) else SearchUiState.Results(q, items)
                 }
-                .onFailure { e -> _uiState.value = SearchUiState.Error(e.message ?: texts.get(StringsR.string.home_search_error)) }
+                .onFailure { e ->
+                    if (e is CancellationException) throw e
+                    _uiState.value = SearchUiState.Error(e.message ?: texts.get(StringsR.string.home_search_error))
+                }
         }
+    }
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MS = 300L
     }
 }

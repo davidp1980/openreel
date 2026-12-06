@@ -13,12 +13,14 @@ data class TmdbPaginated<T>(
 data class TmdbMovieDto(
     val id: Int = 0,
     val title: String = "",
+    val original_title: String? = null,
     val overview: String = "",
     val poster_path: String? = null,
     val backdrop_path: String? = null,
     val release_date: String? = null,
     val vote_average: Double = 0.0,
     val vote_count: Int = 0,
+    val popularity: Double = 0.0,
     val genre_ids: List<Int> = emptyList(),
 )
 
@@ -26,12 +28,14 @@ data class TmdbMovieDto(
 data class TmdbTvDto(
     val id: Int = 0,
     val name: String = "",
+    val original_name: String? = null,
     val overview: String = "",
     val poster_path: String? = null,
     val backdrop_path: String? = null,
     val first_air_date: String? = null,
     val vote_average: Double = 0.0,
     val vote_count: Int = 0,
+    val popularity: Double = 0.0,
     val genre_ids: List<Int> = emptyList(),
 )
 
@@ -46,6 +50,8 @@ data class TmdbSearchResultDto(
     val media_type: String = "",
     val title: String? = null,
     val name: String? = null,
+    val original_title: String? = null,
+    val original_name: String? = null,
     val overview: String = "",
     val poster_path: String? = null,
     val backdrop_path: String? = null,
@@ -53,6 +59,7 @@ data class TmdbSearchResultDto(
     val first_air_date: String? = null,
     val vote_average: Double = 0.0,
     val vote_count: Int = 0,
+    val popularity: Double = 0.0,
     val genre_ids: List<Int> = emptyList(),
 )
 

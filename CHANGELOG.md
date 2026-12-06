@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.72] - 2026-12-06
+
+### Improved
+
+- **Movie and TV search relevance (`TmdbApi`, `CatalogRepositoryImpl`, `SearchRanking`, `SearchViewModel`):** query `/search/movie` and `/search/tv` in parallel instead of `/search/multi` (so actors/crew no longer crowd out results), rank results by title relevance across both localized and original titles (ignoring accents and optional leading articles) weighted by vote count and popularity, and keep previous results visible during the 300 ms incremental typing debounce.
+
 ## [1.0.71] - 2026-12-06
 
 ### Improved
