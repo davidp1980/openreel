@@ -1,6 +1,5 @@
 package com.shieldstream.tv.player
 
-import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,11 +34,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
-import androidx.media3.common.text.Cue
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.SubtitleView
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.labelResource
@@ -47,7 +42,6 @@ import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.AppShapes
 
-@OptIn(UnstableApi::class)
 @Composable
 internal fun LiveSubtitleEditor(
     player: Player,
@@ -64,16 +58,7 @@ internal fun LiveSubtitleEditor(
         withFrameNanos { }
         runCatching { initialFocus.requestFocus() }
     }
-    val sample = localizedStringResource(StringsR.string.subtitle_live_sample)
     Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { ctx -> SubtitleView(ctx) },
-            update = { view ->
-                view.applySubtitleAppearance(appearance.copy(applyEmbeddedStyles = false))
-                view.setCues(listOf(Cue.Builder().setText(sample).build()))
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
         Column(
             Modifier
                 .fillMaxHeight()

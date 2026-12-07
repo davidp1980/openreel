@@ -61,6 +61,11 @@ data class TmdbSearchResultDto(
     val vote_count: Int = 0,
     val popularity: Double = 0.0,
     val genre_ids: List<Int> = emptyList(),
+    val character: String? = null,
+    val order: Int? = null,
+    val episode_count: Int? = null,
+    val job: String? = null,
+    val department: String? = null,
 )
 
 @Serializable
@@ -139,6 +144,23 @@ data class TmdbMovieDetailDto(
 @Serializable
 data class TmdbCreditsDto(
     val cast: List<TmdbCastDto> = emptyList(),
+    val crew: List<TmdbCrewDto> = emptyList(),
+)
+
+@Serializable
+data class TmdbCrewDto(
+    val id: Int = 0,
+    val name: String = "",
+    val job: String = "",
+    val department: String = "",
+    val profile_path: String? = null,
+)
+
+@Serializable
+data class TmdbCreatorDto(
+    val id: Int = 0,
+    val name: String = "",
+    val profile_path: String? = null,
 )
 
 @Serializable
@@ -157,11 +179,13 @@ data class TmdbPersonDto(
     val biography: String = "",
     val profile_path: String? = null,
     val combined_credits: TmdbCombinedCreditsDto? = null,
+    val known_for_department: String? = null,
 )
 
 @Serializable
 data class TmdbCombinedCreditsDto(
     val cast: List<TmdbSearchResultDto> = emptyList(),
+    val crew: List<TmdbSearchResultDto> = emptyList(),
 )
 
 @Serializable
@@ -195,6 +219,7 @@ data class TmdbTvDetailDto(
     val last_episode_to_air: TmdbEpisodeDto? = null,
     val next_episode_to_air: TmdbEpisodeDto? = null,
     val credits: TmdbCreditsDto? = null,
+    val created_by: List<TmdbCreatorDto> = emptyList(),
 )
 
 @Serializable
@@ -223,6 +248,7 @@ data class TmdbTranslationsDto(
 data class TmdbTranslationDto(
     val iso_639_1: String = "",
     val data: TmdbTranslationDataDto? = null,
+    val iso_3166_1: String = "",
 )
 
 @Serializable

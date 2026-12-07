@@ -626,16 +626,24 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override suspend fun getDetails(item: CatalogItem): CatalogDetails {
         val id = item.id.toIntOrNull() ?: return CatalogDetails(item)
+        val directorLabel = texts.get(StringsR.string.data_director)
+        val creatorLabel = texts.get(StringsR.string.data_creator)
         return if (item.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key, append = TV_DETAILS_APPEND)
+            val resolvedTitle = if (!Lang.isEnglish) {
+                spainSpanishTitle(d.translations) ?: d.name.ifBlank { item.title }
+            } else {
+                d.name.ifBlank { item.title }
+            }
             CatalogDetails(
                 item = item.copy(
+                    title = resolvedTitle,
                     imdbId = d.external_ids?.imdb_id ?: item.imdbId,
                     overview = d.overview.ifBlank { item.overview },
                     backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
                     releaseDate = d.first_air_date ?: item.releaseDate,
                 ),
-                logoUrl = pickLogo(d.images),
+                logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_name),
                 originalTitle = englishTitle(d.translations) ?: d.original_name,
                 runtimeMinutes = d.episode_run_time.firstOrNull(),
                 genres = d.genres.map { it.name },
@@ -645,30 +653,55 @@ class CatalogRepositoryImpl @Inject constructor(
                     .map { Season(it.season_number, it.name.ifBlank { texts.get(StringsR.string.data_season_name, it.season_number) }, it.episode_count) },
                 latestEpisode = d.last_episode_to_air?.toEpisode(),
                 nextEpisode = d.next_episode_to_air?.toEpisode(),
-                cast = d.credits?.cast.orEmpty().sortedBy { it.order }.take(20).map { it.toCastMember() },
+                cast = buildCastAndDirectors(
+                    credits = d.credits,
+                    creators = d.created_by,
+                    directorLabel = directorLabel,
+                    creatorLabel = creatorLabel,
+                ),
                 minimumAge = d.content_ratings.minimumAge().also { cacheMinimumAge(MediaType.TV, item.id, it) },
             )
         } else {
             val d = tmdb.movieDetails(id, key, append = MOVIE_DETAILS_APPEND)
+            val resolvedTitle = if (!Lang.isEnglish) {
+                spainSpanishTitle(d.translations) ?: d.title.ifBlank { item.title }
+            } else {
+                d.title.ifBlank { item.title }
+            }
             CatalogDetails(
                 item = item.copy(
+                    title = resolvedTitle,
                     imdbId = d.imdb_id ?: item.imdbId,
                     overview = d.overview.ifBlank { item.overview },
                     backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
                     releaseDate = d.release_date ?: item.releaseDate,
                 ),
-                logoUrl = pickLogo(d.images),
+                logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_title),
                 originalTitle = englishTitle(d.translations) ?: d.original_title,
                 runtimeMinutes = d.runtime?.takeIf { it > 0 },
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
-                cast = d.credits?.cast.orEmpty().sortedBy { it.order }.take(20).map { it.toCastMember() },
+                cast = buildCastAndDirectors(
+                    credits = d.credits,
+                    directorLabel = directorLabel,
+                    creatorLabel = creatorLabel,
+                ),
                 minimumAge = d.release_dates.minimumAge().also { cacheMinimumAge(MediaType.MOVIE, item.id, it) },
             )
         }
     }
 
-    override suspend fun getPerson(personId: Int) = tmdb.personDetails(personId, key).toPersonDetails()
+    override suspend fun getPerson(personId: Int): PersonDetails {
+        val person = tmdb.personDetails(personId, key).toPersonDetails()
+        val withPosters = person.filmography.filter { it.posterUrl != null }
+        val limit = ageLimit
+        val filtered = if (limit != null) {
+            withPosters.take(40).filterAllowedByAge(limit)
+        } else {
+            withPosters
+        }
+        return person.copy(filmography = filtered)
+    }
 
     private val itemCache = ConcurrentHashMap<String, CatalogItem>()
 
@@ -1112,7 +1145,12 @@ class CatalogRepositoryImpl @Inject constructor(
             ?.let { it.title ?: it.name }
             ?.takeIf { it.isNotBlank() }
 
-    private fun pickLogo(images: TmdbImagesDto?): String? = TmdbImages.logo(images, Lang.current.code)
+    private fun pickLogo(
+        images: TmdbImagesDto?,
+        translations: TmdbTranslationsDto? = null,
+        localizedTitle: String? = null,
+        originalTitle: String? = null,
+    ): String? = TmdbImages.logo(images, Lang.current.code, translations, localizedTitle, originalTitle)
 
     private fun poster(path: String) = TmdbImages.poster(path)
     private fun backdrop(path: String) = TmdbImages.backdrop(path)

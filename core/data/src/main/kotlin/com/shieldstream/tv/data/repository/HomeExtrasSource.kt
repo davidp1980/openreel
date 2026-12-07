@@ -414,14 +414,15 @@ class HomeExtrasSource @Inject constructor(
         if (pick.type == MediaType.MOVIE) loadFeaturedMovie(pick) else loadFeaturedSeries(pick)
 
     private suspend fun loadFeaturedMovie(pick: Pick): Pair<FeaturedItem, Int?>? {
-        val d = tmdb.movieDetails(pick.id, key, append = "images,release_dates")
+        val d = tmdb.movieDetails(pick.id, key, append = "images,translations,release_dates")
         val minAge = d.release_dates.minimumAge()
+        val resolvedTitle = if (!Lang.isEnglish) spainSpanishTitle(d.translations) ?: d.title else d.title
         val item = FeaturedItem(
             item = CatalogItem(
                 id = pick.id.toString(),
                 imdbId = d.imdb_id,
                 type = MediaType.MOVIE,
-                title = d.title,
+                title = resolvedTitle,
                 overview = d.overview,
                 posterUrl = d.poster_path?.let(TmdbImages::poster),
                 backdropUrl = d.backdrop_path?.let(TmdbImages::backdrop) ?: return null,
@@ -431,7 +432,7 @@ class HomeExtrasSource @Inject constructor(
                 releaseDate = d.release_date,
             ),
             badge = pick.badge,
-            logoUrl = pickLogo(d.images),
+            logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_title),
             genre = d.genres.firstOrNull()?.name,
             durationText = d.runtime?.takeIf { it > 0 }?.let { formatRuntime(it) },
             certification = certificationLabel(minAge),
@@ -440,15 +441,16 @@ class HomeExtrasSource @Inject constructor(
     }
 
     private suspend fun loadFeaturedSeries(pick: Pick): Pair<FeaturedItem, Int?>? {
-        val d = tmdb.tvDetails(pick.id, key, append = "images,content_ratings,external_ids")
+        val d = tmdb.tvDetails(pick.id, key, append = "images,translations,content_ratings,external_ids")
         val seasons = d.seasons.count { it.season_number > 0 }.takeIf { it > 0 } ?: d.number_of_seasons
         val minAge = d.content_ratings.minimumAge()
+        val resolvedTitle = if (!Lang.isEnglish) spainSpanishTitle(d.translations) ?: d.name else d.name
         val item = FeaturedItem(
             item = CatalogItem(
                 id = pick.id.toString(),
                 imdbId = d.external_ids?.imdb_id,
                 type = MediaType.TV,
-                title = d.name,
+                title = resolvedTitle,
                 overview = d.overview,
                 posterUrl = d.poster_path?.let(TmdbImages::poster),
                 backdropUrl = d.backdrop_path?.let(TmdbImages::backdrop) ?: return null,
@@ -458,7 +460,7 @@ class HomeExtrasSource @Inject constructor(
                 releaseDate = d.first_air_date,
             ),
             badge = pick.badge,
-            logoUrl = pickLogo(d.images),
+            logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_name),
             genre = d.genres.firstOrNull()?.name,
             durationText = seasons.takeIf { it > 0 }?.let { if (it == 1) texts.get(StringsR.string.data_1_season) else texts.get(StringsR.string.data_season_count, it) },
             certification = certificationLabel(minAge),
@@ -687,7 +689,12 @@ class HomeExtrasSource @Inject constructor(
     // Utilidades
     // =====================================================================================
 
-    private fun pickLogo(images: TmdbImagesDto?): String? = TmdbImages.logo(images, Lang.current.code)
+    private fun pickLogo(
+        images: TmdbImagesDto?,
+        translations: com.shieldstream.tv.network.dto.TmdbTranslationsDto? = null,
+        localizedTitle: String? = null,
+        originalTitle: String? = null,
+    ): String? = TmdbImages.logo(images, Lang.current.code, translations, localizedTitle, originalTitle)
 
     /** Badge text for the featured carousel: "ALL"/"TP" or "13+". */
     private fun certificationLabel(minimumAge: Int?): String? = when (minimumAge) {
