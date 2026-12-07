@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.73] - 2026-12-07
+
+### Fixed
+
+- **Live subtitle editor preview (`PlayerSubtitleEditor`):** remove the extra sample subtitle overlay while adjusting subtitle styling during playback so it no longer overlaps the video's active subtitles.
+- **Spain Spanish titles vs Latin American logos (`TmdbDto`, `TmdbMappers`, `CatalogRepositoryImpl`, `HomeExtrasSource`):** inspect regional `es-ES` vs other `es-*` TMDB translations and fall back to the Spain Spanish text title (or English logo when Spain keeps the English title) whenever TMDB's ambiguous `es` logos could display the wrong regional title.
+
+### Improved
+
+- **Directors/creators in Cast and chronological filmography (`TmdbDto`, `TmdbMappers`, `CatalogRepositoryImpl`, `data.xml`):** show movie directors and TV creators at the start of the Cast row (merging roles without duplicate IDs when they also act), include directing/creating `crew` credits in person filmographies, filter out Talk/News/Self noise, apply poster and age-limit filtering, raise the cap to 200 items, and sort filmographies chronologically by release date descending.
+
 ## [1.0.72] - 2026-12-06
 
 ### Improved
