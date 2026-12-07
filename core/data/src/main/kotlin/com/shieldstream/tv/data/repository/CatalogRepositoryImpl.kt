@@ -42,6 +42,7 @@ import com.shieldstream.tv.model.Episode
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.HomeFilter
 import com.shieldstream.tv.model.MediaType
+import com.shieldstream.tv.model.PersonDetails
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.RowStyle
 import com.shieldstream.tv.model.Season

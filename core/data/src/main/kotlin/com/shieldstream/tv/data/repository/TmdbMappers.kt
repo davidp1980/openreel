@@ -209,9 +209,10 @@ internal fun TmdbPersonDto.toPersonDetails(): PersonDetails {
     val rawCrew = combined_credits?.crew.orEmpty()
 
     val filteredCast = rawCast.filter { dto ->
+        val character = dto.character
         !isExcludedFilmographyGenre(dto.genre_ids) &&
-            !(GENRE_REALITY in dto.genre_ids && dto.character.isNullOrBlank()) &&
-            (dto.character.isNullOrBlank() || !SELF_ROLE_REGEX.containsMatchIn(dto.character))
+            !(GENRE_REALITY in dto.genre_ids && character.isNullOrBlank()) &&
+            (character.isNullOrBlank() || !SELF_ROLE_REGEX.containsMatchIn(character))
     }
 
     val primaryCrew = rawCrew.filter { dto ->
