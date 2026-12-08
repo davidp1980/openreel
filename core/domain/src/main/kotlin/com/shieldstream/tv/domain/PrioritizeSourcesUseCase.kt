@@ -129,16 +129,18 @@ class PrioritizeSourcesUseCase {
     private fun qualityRank(quality: Quality, preference: QualityPreference): Int = when (preference) {
         QualityPreference.HIGHEST -> quality.rank
         QualityPreference.PREFER_1080P -> when (quality) {
-            Quality.FHD_1080 -> 4
-            Quality.UHD_2160 -> 3
+            Quality.FHD_1080 -> 5
+            Quality.UHD_2160 -> 4
+            Quality.QHD_1440 -> 3
             Quality.HD_720 -> 2
             Quality.SD -> 1
             Quality.UNKNOWN -> 0
         }
         QualityPreference.PREFER_720P -> when (quality) {
-            Quality.HD_720 -> 4
-            Quality.FHD_1080 -> 3
-            Quality.SD -> 2
+            Quality.HD_720 -> 5
+            Quality.FHD_1080 -> 4
+            Quality.SD -> 3
+            Quality.QHD_1440 -> 2
             Quality.UHD_2160 -> 1
             Quality.UNKNOWN -> 0
         }

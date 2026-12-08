@@ -1600,6 +1600,7 @@ internal enum class SourceSortOrder(val labelRes: Int) {
 internal enum class SourceQualityFilter(val quality: Quality?) {
     ALL(null),
     UHD_2160(Quality.UHD_2160),
+    QHD_1440(Quality.QHD_1440),
     FHD_1080(Quality.FHD_1080),
     HD_720(Quality.HD_720),
     SD(Quality.SD),
@@ -1671,6 +1672,7 @@ private fun SourcesPanel(
     val availableQualities = remember(eligibleSources) {
         listOf(
             SourceQualityFilter.UHD_2160,
+            SourceQualityFilter.QHD_1440,
             SourceQualityFilter.FHD_1080,
             SourceQualityFilter.HD_720,
             SourceQualityFilter.SD,
