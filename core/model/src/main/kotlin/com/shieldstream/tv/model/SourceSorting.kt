@@ -52,7 +52,7 @@ data class SourceSortConfig(
         val index = order.indexOf(criterion)
         if (index < 0 || order.size <= 1) return this
         val target = if (wrap) {
-            Math.floorMod(index + delta, order.size)
+            ((index + delta) % order.size + order.size) % order.size
         } else {
             (index + delta).coerceIn(0, order.lastIndex)
         }

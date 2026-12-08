@@ -115,9 +115,9 @@ fun ImdbPosterBadge(
 @Composable
 fun ImdbInlineRating(
     rating: ImdbRating,
+    modifier: Modifier = Modifier,
     showVotes: Boolean = false,
     scoreStyle: TextStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-    modifier: Modifier = Modifier,
 ) {
     val formattedScore = remember(rating.score, Lang.current) {
         String.format(Lang.locale, "%.1f", rating.score)

@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -48,7 +49,7 @@ class ImdbIdStore internal constructor(
     private val entries = ConcurrentHashMap<String, String>()
     private val accessOrder = ConcurrentHashMap<String, Long>()
     private val sequence = AtomicLong(0L)
-    private val missing = ConcurrentHashMap.newKeySet<String>()
+    private val missing: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
     private val writeLock = Any()
     private var pendingWrite: Job? = null
@@ -112,10 +113,12 @@ class ImdbIdStore internal constructor(
             val text = String(AtomicFile(file).readFully(), Charsets.UTF_8)
             val stored = json.decodeFromString(StoredImdbIds.serializer(), text)
             if (stored.version == VERSION) {
-                stored.entries.forEach { (k, v) ->
-                    if (v.isNotBlank()) {
-                        entries.putIfAbsent(k, v)
-                        accessOrder.putIfAbsent(k, sequence.incrementAndGet())
+                for ((k, v) in stored.entries) {
+                    if (v.isNotBlank() && !entries.containsKey(k)) {
+                        entries[k] = v
+                        if (!accessOrder.containsKey(k)) {
+                            accessOrder[k] = sequence.incrementAndGet()
+                        }
                     }
                 }
             }
