@@ -19,6 +19,7 @@ import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.TraktRatingTarget
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import com.shieldstream.tv.media.DeviceCapabilityDetector
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.CatalogDetails
@@ -27,6 +28,7 @@ import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.PlaybackMedia
 import com.shieldstream.tv.model.SourceExclusions
 import com.shieldstream.tv.model.SourceSimilarity
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.WatchProgress
 import com.shieldstream.tv.strings.Texts
@@ -599,7 +601,7 @@ class DetailsViewModel @Inject constructor(
             val spanishOnly = settings.spanishOnlySources.first()
             val sourceExclusions = settings.sourceExclusions.first()
             val hdrPreference = settings.hdrPreference.first()
-            val sourceSortConfig = settings.sourceSortConfig.first()
+            val sourceSortConfig = settings.sourceSortConfig.firstOrNull() ?: SourceSortConfig.DEFAULT
             val optimization = settings.deviceOptimization.first()
             val capabilities = deviceCapabilities.capabilities
             val hardwareCodecs = when (optimization) {

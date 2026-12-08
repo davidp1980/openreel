@@ -28,6 +28,7 @@ import com.shieldstream.tv.model.Profile
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.Season
 import com.shieldstream.tv.model.SourceExclusions
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.WatchProgress
 import com.shieldstream.tv.strings.Texts
@@ -638,6 +639,7 @@ class DetailsViewModelTest {
                 every { spanishOnlySources } returns flowOf(false)
                 every { sourceExclusions } returns flowOf(exclusions)
                 every { hdrPreference } returns flowOf(HdrPreference.AUTOMATIC)
+                every { sourceSortConfig } returns flowOf(SourceSortConfig.DEFAULT)
                 every { deviceOptimization } returns flowOf(DeviceOptimization.AUTOMATIC)
                 every { this@mockk.switchFromPickedSource } returns flowOf(switchFromPickedSource)
             },
