@@ -112,6 +112,14 @@ fun UpNextCard(
                 .align(Alignment.TopStart)
                 .padding(8.dp),
         )
+        rememberImdbRating(item)?.let { imdb ->
+            ImdbPosterBadge(
+                score = imdb.score,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp),
+            )
+        }
         Column(
             Modifier
                 .align(Alignment.BottomStart)

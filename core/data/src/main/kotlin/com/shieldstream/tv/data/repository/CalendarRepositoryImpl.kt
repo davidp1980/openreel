@@ -5,6 +5,8 @@ import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.CalendarRepository
 import com.shieldstream.tv.domain.CalendarRules
 import com.shieldstream.tv.domain.CatalogRepository
+import com.shieldstream.tv.domain.ImdbRatingRepository
+import com.shieldstream.tv.domain.NoOpImdbRatingRepository
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.domain.ShowCalendarEpisodes
 import com.shieldstream.tv.domain.mapConcurrent
@@ -47,6 +49,7 @@ class CalendarRepositoryImpl @Inject constructor(
     private val tmdb: TmdbApi,
     private val store: TokenStore,
     private val profiles: ProfileRepository,
+    private val imdbRatings: ImdbRatingRepository = NoOpImdbRatingRepository,
 ) : CalendarRepository {
 
     /**
@@ -133,7 +136,10 @@ class CalendarRepositoryImpl @Inject constructor(
                 val series = async { series(key, kids, start, end) }
                 movies.await() to series.await()
             }
-            val loaded = movies.items + series.items
+            val loaded = (movies.items + series.items).map { release ->
+                val found = imdbRatings.lookupCached(release.item.type, release.item.id, release.item.imdbId)
+                if (found != null) release.copy(item = release.item.copy(imdbRating = found)) else release
+            }
             // A failed type or page is shown but not cached, so the next visit retries it instead
             // of serving an incomplete month for six hours.
             if (movies.complete && series.complete) {

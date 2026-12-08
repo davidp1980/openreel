@@ -12,6 +12,7 @@ data class CatalogItem(
     val rating: Float?,
     val genres: List<String> = emptyList(),
     val releaseDate: String? = null,
+    val imdbRating: ImdbRating? = null,
 ) {
     val key: String get() = "${type.name}_$id"
 }

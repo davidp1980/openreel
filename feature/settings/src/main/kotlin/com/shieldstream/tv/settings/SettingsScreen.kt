@@ -30,8 +30,13 @@ import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.MemoryProfile
 import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.QualityPreference
+import com.shieldstream.tv.model.SizePreference
 import com.shieldstream.tv.model.SourceExclusions
+import com.shieldstream.tv.model.SourceLanguagePreference
+import com.shieldstream.tv.model.SourcePriorityCriterion
 import com.shieldstream.tv.model.SourceSizeLimits
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitleColor
 import androidx.compose.foundation.background
@@ -125,6 +130,7 @@ fun SettingsScreen(
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val sourceExclusions by viewModel.sourceExclusions.collectAsStateWithLifecycle()
     val hdrPreference by viewModel.hdrPreference.collectAsStateWithLifecycle()
+    val sourceSortConfig by viewModel.sourceSortConfig.collectAsStateWithLifecycle()
     val ithilState by viewModel.ithilState.collectAsStateWithLifecycle()
     val ithilUnlocked by viewModel.ithilUnlocked.collectAsStateWithLifecycle()
     val subtitleAppearance by viewModel.subtitleAppearance.collectAsStateWithLifecycle()
@@ -164,6 +170,12 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     hdrPreference = hdrPreference,
                     onHdrPreference = viewModel::setHdrPreference,
+                    sourceSortConfig = sourceSortConfig,
+                    onSourceLanguagePreference = viewModel::setSourceLanguagePreference,
+                    onQualityPreference = viewModel::setQualityPreference,
+                    onSizePreference = viewModel::setSizePreference,
+                    onMoveSourcePriority = viewModel::moveSourcePriority,
+                    onResetSourceSortConfig = viewModel::resetSourceSortConfig,
                     sourceExclusions = sourceExclusions,
                     onMaxSourceSize = viewModel::setMaxSourceSize,
                     onToggleQuality = viewModel::toggleExcludedQuality,
@@ -219,6 +231,12 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     hdrPreference: HdrPreference,
     onHdrPreference: (HdrPreference) -> Unit,
+    sourceSortConfig: SourceSortConfig,
+    onSourceLanguagePreference: (SourceLanguagePreference) -> Unit,
+    onQualityPreference: (QualityPreference) -> Unit,
+    onSizePreference: (SizePreference) -> Unit,
+    onMoveSourcePriority: (SourcePriorityCriterion, Int, Boolean) -> Unit,
+    onResetSourceSortConfig: () -> Unit,
     sourceExclusions: SourceExclusions,
     onMaxSourceSize: (Long?) -> Unit,
     onToggleQuality: (Quality) -> Unit,
@@ -236,6 +254,7 @@ private fun SettingsList(
     val setupGuideRequester = remember { FocusRequester() }
     var lastTargetKey by rememberSaveable { mutableStateOf("debrid") }
     var subtitleAppearanceExpanded by rememberSaveable { mutableStateOf(false) }
+    var priorityOrderExpanded by rememberSaveable { mutableStateOf(false) }
     var qualityExclusionsExpanded by rememberSaveable { mutableStateOf(false) }
     var videoExclusionsExpanded by rememberSaveable { mutableStateOf(false) }
     var audioExclusionsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -347,6 +366,52 @@ private fun SettingsList(
                     color = Muted,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
+            }
+            item(key = "source-language-priority") {
+                SourceLanguagePriorityCard(
+                    preference = sourceSortConfig.languagePreference,
+                    onChange = onSourceLanguagePreference,
+                )
+            }
+            item(key = "source-quality-priority") {
+                QualityPreferenceCard(
+                    preference = sourceSortConfig.qualityPreference,
+                    onChange = onQualityPreference,
+                )
+            }
+            item(key = "source-size-priority") {
+                SizePreferenceCard(
+                    preference = sourceSortConfig.sizePreference,
+                    onChange = onSizePreference,
+                )
+            }
+            item(key = "source-priority-order-header") {
+                val orderSummary = sourceSortConfig.normalized().priorityOrder
+                    .mapIndexed { idx, criterion -> "${idx + 1}. ${criterionLabel(criterion)}" }
+                    .joinToString(" · ")
+                SourceExclusionGroupCard(
+                    title = localizedStringResource(StringsR.string.settings_source_priority_order),
+                    summary = orderSummary,
+                    expanded = priorityOrderExpanded,
+                    onClick = { priorityOrderExpanded = !priorityOrderExpanded },
+                )
+            }
+            if (priorityOrderExpanded) {
+                val order = sourceSortConfig.normalized().priorityOrder
+                items(order, key = { "priority-criterion:${it.name}" }) { criterion ->
+                    val index = order.indexOf(criterion)
+                    SourcePriorityCriterionCard(
+                        rank = index + 1,
+                        total = order.size,
+                        label = criterionLabel(criterion),
+                        onMove = { delta, wrap -> onMoveSourcePriority(criterion, delta, wrap) },
+                    )
+                }
+                if (!sourceSortConfig.isDefault) {
+                    item(key = "priority-reset") {
+                        SourcePriorityResetCard(onClick = onResetSourceSortConfig)
+                    }
+                }
             }
             item(key = "hdr-priority") {
                 HdrPriorityCard(preference = hdrPreference, onChange = onHdrPreference)
@@ -1496,6 +1561,198 @@ private fun HdrPriorityCard(preference: HdrPreference, onChange: (HdrPreference)
             }
         }
     }
+}
+
+@Composable
+private fun SourceLanguagePriorityCard(
+    preference: SourceLanguagePreference,
+    onChange: (SourceLanguagePreference) -> Unit,
+) {
+    SegmentedSettingCard(
+        title = localizedStringResource(StringsR.string.settings_source_language_priority),
+        summary = localizedStringResource(StringsR.string.settings_source_language_priority_summary),
+        options = SourceLanguagePreference.entries,
+        selected = preference,
+        label = { option ->
+            when (option) {
+                SourceLanguagePreference.FOLLOW_PROFILE -> localizedStringResource(StringsR.string.settings_source_lang_profile)
+                SourceLanguagePreference.SPANISH_FIRST -> localizedStringResource(StringsR.string.settings_source_lang_spanish)
+                SourceLanguagePreference.ORIGINAL_FIRST -> localizedStringResource(StringsR.string.settings_source_lang_original)
+            }
+        },
+        onChange = onChange,
+    )
+}
+
+@Composable
+private fun QualityPreferenceCard(
+    preference: QualityPreference,
+    onChange: (QualityPreference) -> Unit,
+) {
+    SegmentedSettingCard(
+        title = localizedStringResource(StringsR.string.settings_source_quality_priority),
+        summary = localizedStringResource(StringsR.string.settings_source_quality_priority_summary),
+        options = QualityPreference.entries,
+        selected = preference,
+        label = { option ->
+            when (option) {
+                QualityPreference.HIGHEST -> localizedStringResource(StringsR.string.settings_source_quality_highest)
+                QualityPreference.PREFER_1080P -> localizedStringResource(StringsR.string.settings_source_quality_1080p)
+                QualityPreference.PREFER_720P -> localizedStringResource(StringsR.string.settings_source_quality_720p)
+            }
+        },
+        onChange = onChange,
+    )
+}
+
+@Composable
+private fun SizePreferenceCard(
+    preference: SizePreference,
+    onChange: (SizePreference) -> Unit,
+) {
+    SegmentedSettingCard(
+        title = localizedStringResource(StringsR.string.settings_source_size_priority),
+        summary = localizedStringResource(StringsR.string.settings_source_size_priority_summary),
+        options = SizePreference.entries,
+        selected = preference,
+        label = { option ->
+            when (option) {
+                SizePreference.LARGEST -> localizedStringResource(StringsR.string.settings_source_size_largest)
+                SizePreference.SMALLEST -> localizedStringResource(StringsR.string.settings_source_size_smallest)
+            }
+        },
+        onChange = onChange,
+    )
+}
+
+@Composable
+private fun <T> SegmentedSettingCard(
+    title: String,
+    summary: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onChange: (T) -> Unit,
+) {
+    fun shift(delta: Int) {
+        val next = (options.indexOf(selected) + delta).coerceIn(options.indices)
+        onChange(options[next])
+    }
+    FocusCard(
+        onClick = {
+            val next = (options.indexOf(selected) + 1) % options.size
+            onChange(options[next])
+        },
+        modifier = Modifier.onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.DirectionLeft -> { shift(-1); true }
+                Key.DirectionRight -> { shift(1); true }
+                else -> false
+            }
+        },
+    ) { _ ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                )
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                )
+            }
+            Spacer(Modifier.width(24.dp))
+            Row(
+                Modifier
+                    .background(Color.White.copy(alpha = 0.08f), AppShapes.Pill)
+                    .padding(4.dp),
+            ) {
+                options.forEach { option ->
+                    SegmentOption(label(option), selected = option == selected)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourcePriorityCriterionCard(
+    rank: Int,
+    total: Int,
+    label: String,
+    onMove: (delta: Int, wrap: Boolean) -> Unit,
+) {
+    FocusCard(
+        onClick = { onMove(-1, true) },
+        modifier = Modifier.onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.DirectionLeft -> {
+                    if (rank > 1) onMove(-1, false)
+                    true
+                }
+                Key.DirectionRight -> {
+                    if (rank < total) onMove(1, false)
+                    true
+                }
+                else -> false
+            }
+        },
+    ) { focused ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "#$rank",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = if (focused) Color.White else Muted,
+                modifier = Modifier.width(44.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                )
+                Text(
+                    text = localizedStringResource(StringsR.string.settings_source_priority_order_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Arrow("◀", enabled = focused && rank > 1)
+                Spacer(Modifier.width(14.dp))
+                Arrow("▶", enabled = focused && rank < total)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourcePriorityResetCard(onClick: () -> Unit) {
+    FocusCard(onClick = onClick) { _ ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = localizedStringResource(StringsR.string.settings_source_priority_reset),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun criterionLabel(criterion: SourcePriorityCriterion): String = when (criterion) {
+    SourcePriorityCriterion.LANGUAGE -> localizedStringResource(StringsR.string.settings_priority_criterion_language)
+    SourcePriorityCriterion.CACHED -> localizedStringResource(StringsR.string.settings_priority_criterion_cached)
+    SourcePriorityCriterion.QUALITY -> localizedStringResource(StringsR.string.settings_priority_criterion_quality)
+    SourcePriorityCriterion.HDR -> localizedStringResource(StringsR.string.settings_priority_criterion_hdr)
+    SourcePriorityCriterion.SIZE -> localizedStringResource(StringsR.string.settings_priority_criterion_size)
+    SourcePriorityCriterion.SEEDS -> localizedStringResource(StringsR.string.settings_priority_criterion_seeds)
 }
 
 @Composable

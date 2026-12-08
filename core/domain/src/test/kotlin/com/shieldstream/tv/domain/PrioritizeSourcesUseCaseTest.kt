@@ -4,6 +4,11 @@ import com.shieldstream.tv.model.AudioCodec
 import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.QualityPreference
+import com.shieldstream.tv.model.SizePreference
+import com.shieldstream.tv.model.SourceLanguagePreference
+import com.shieldstream.tv.model.SourcePriorityCriterion
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.VideoCodec
 import org.junit.Assert.assertEquals
@@ -515,6 +520,110 @@ class PrioritizeSourcesUseCaseTest {
         assertEquals(listOf("unknown", "aac"), withoutTrueHd.map { it.id })
         assertEquals(listOf("truehd-atmos", "aac"), withTrueHd.map { it.id })
         assertEquals(listOf("truehd-atmos", "aac"), emptyCapabilities.map { it.id })
+    }
+
+    @Test
+    fun `custom priority order puts quality ahead of language and cache when configured`() {
+        val es1080 = source(
+            id = "es-1080",
+            title = "Movie.Castellano.1080p",
+            quality = Quality.FHD_1080,
+            isCached = true,
+            languages = listOf("ES"),
+            sizeBytes = 6_000_000_000L,
+        )
+        val en4k = source(
+            id = "en-4k",
+            title = "Movie.2160p",
+            quality = Quality.UHD_2160,
+            isCached = false,
+            seeders = 50,
+            languages = listOf("EN"),
+            sizeBytes = 20_000_000_000L,
+        )
+
+        val result = prioritize(
+            listOf(es1080, en4k),
+            supportedHdr = setOf(HdrType.SDR),
+            preferSpanish = true,
+            sortConfig = SourceSortConfig(
+                priorityOrder = listOf(
+                    SourcePriorityCriterion.QUALITY,
+                    SourcePriorityCriterion.LANGUAGE,
+                    SourcePriorityCriterion.CACHED,
+                    SourcePriorityCriterion.HDR,
+                    SourcePriorityCriterion.SIZE,
+                    SourcePriorityCriterion.SEEDS,
+                ),
+            ),
+        )
+
+        assertEquals(listOf("en-4k", "es-1080"), result.map { it.id })
+    }
+
+    @Test
+    fun `quality preference can prioritize 1080p or 720p over 4K`() {
+        val uhd = source(id = "4k", quality = Quality.UHD_2160, sizeBytes = 30_000_000_000L)
+        val fhd = source(id = "1080", quality = Quality.FHD_1080, sizeBytes = 8_000_000_000L)
+        val hd = source(id = "720", quality = Quality.HD_720, sizeBytes = 3_000_000_000L)
+
+        val prefer1080 = prioritize(
+            listOf(uhd, fhd, hd),
+            supportedHdr = setOf(HdrType.SDR),
+            sortConfig = SourceSortConfig(qualityPreference = QualityPreference.PREFER_1080P),
+        )
+        val prefer720 = prioritize(
+            listOf(uhd, fhd, hd),
+            supportedHdr = setOf(HdrType.SDR),
+            sortConfig = SourceSortConfig(qualityPreference = QualityPreference.PREFER_720P),
+        )
+
+        assertEquals(listOf("1080", "4k", "720"), prefer1080.map { it.id })
+        assertEquals(listOf("720", "1080", "4k"), prefer720.map { it.id })
+    }
+
+    @Test
+    fun `size preference smallest puts lightest known files first and zero-size last`() {
+        val big = source(id = "big", quality = Quality.FHD_1080, sizeBytes = 12_000_000_000L)
+        val small = source(id = "small", quality = Quality.FHD_1080, sizeBytes = 2_000_000_000L)
+        val unknownSize = source(id = "unknown", quality = Quality.FHD_1080, sizeBytes = 0L)
+
+        val result = prioritize(
+            listOf(big, unknownSize, small),
+            supportedHdr = setOf(HdrType.SDR),
+            sortConfig = SourceSortConfig(sizePreference = SizePreference.SMALLEST),
+        )
+
+        assertEquals(listOf("small", "big", "unknown"), result.map { it.id })
+    }
+
+    @Test
+    fun `language preference original-first puts VO ahead of Dual and Spanish dubs`() {
+        val cast = source(id = "cast", title = "Pelicula.Castellano.1080p", languages = listOf("ES"))
+        val dual = source(id = "dual", title = "Pelicula.Castellano.Dual.1080p", languages = listOf("ES", "EN"))
+        val vo = source(id = "vo", title = "Movie.English.1080p", languages = listOf("EN"))
+
+        val result = prioritize(
+            listOf(cast, dual, vo),
+            supportedHdr = setOf(HdrType.SDR),
+            preferSpanish = true,
+            sortConfig = SourceSortConfig(languagePreference = SourceLanguagePreference.ORIGINAL_FIRST),
+        )
+
+        assertEquals(listOf("vo", "dual", "cast"), result.map { it.id })
+    }
+
+    @Test
+    fun `SourceSortConfig normalizes duplicates and moves criteria safely`() {
+        val messy = SourceSortConfig(
+            priorityOrder = listOf(SourcePriorityCriterion.QUALITY, SourcePriorityCriterion.QUALITY),
+        ).normalized()
+
+        assertEquals(SourcePriorityCriterion.entries.size, messy.priorityOrder.size)
+        assertEquals(SourcePriorityCriterion.QUALITY, messy.priorityOrder.first())
+
+        val moved = SourceSortConfig.DEFAULT.move(SourcePriorityCriterion.QUALITY, -2)
+        assertEquals(SourcePriorityCriterion.QUALITY, moved.priorityOrder.first())
     }
 
     private fun source(

@@ -5,6 +5,7 @@ import com.shieldstream.tv.strings.R as StringsR
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.shieldstream.tv.model.CatalogItem
+import com.shieldstream.tv.model.Lang
+import com.shieldstream.tv.ui.component.ImdbInlineRating
+import com.shieldstream.tv.ui.component.rememberImdbRating
 
 @Composable
 fun Hero(
@@ -78,13 +82,25 @@ fun Hero(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = buildString {
-                    item.year?.let { append(it).append(" · ") }
-                    item.rating?.let { append("★ ").append(it) }
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            val imdb = rememberImdbRating(item, debounceMs = 0L)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                item.year?.let {
+                    Text(it.toString(), style = MaterialTheme.typography.bodyMedium)
+                    if (imdb != null || item.rating != null) {
+                        Text(" · ", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                if (imdb != null) {
+                    ImdbInlineRating(rating = imdb, showVotes = false)
+                } else {
+                    item.rating?.let {
+                        Text(
+                            text = "★ " + String.format(Lang.locale, "%.1f", it),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(
                 text = item.overview,

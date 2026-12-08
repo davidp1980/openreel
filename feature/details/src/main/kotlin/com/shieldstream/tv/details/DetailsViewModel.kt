@@ -599,6 +599,7 @@ class DetailsViewModel @Inject constructor(
             val spanishOnly = settings.spanishOnlySources.first()
             val sourceExclusions = settings.sourceExclusions.first()
             val hdrPreference = settings.hdrPreference.first()
+            val sourceSortConfig = settings.sourceSortConfig.first()
             val optimization = settings.deviceOptimization.first()
             val capabilities = deviceCapabilities.capabilities
             val hardwareCodecs = when (optimization) {
@@ -629,6 +630,7 @@ class DetailsViewModel @Inject constructor(
                         supportedAudioCodecs = capabilities.supportedAudioCodecs,
                         preferSpanish = spanishFirst,
                         hdrPreference = hdrPreference,
+                        sortConfig = sourceSortConfig,
                     )
                 }
                 // Keep provider parsing, snapshot construction, enrichment and sorting off the UI thread.

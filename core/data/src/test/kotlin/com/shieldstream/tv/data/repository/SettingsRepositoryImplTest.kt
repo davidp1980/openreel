@@ -11,8 +11,13 @@ import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Profile
 import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.QualityPreference
+import com.shieldstream.tv.model.SizePreference
 import com.shieldstream.tv.model.SourceExclusions
+import com.shieldstream.tv.model.SourceLanguagePreference
+import com.shieldstream.tv.model.SourcePriorityCriterion
 import com.shieldstream.tv.model.SourceSizeLimits
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.VideoFit
 import io.mockk.every
 import io.mockk.mockk
@@ -122,6 +127,28 @@ class SettingsRepositoryImplTest {
 
         repository().setHdrPreference(HdrPreference.IGNORE)
         assertEquals(HdrPreference.IGNORE, repository().hdrPreference.first())
+    }
+
+    @Test
+    fun `source sort config defaults and persists normalized across reloads`() = runTest {
+        assertEquals(SourceSortConfig.DEFAULT, repository().sourceSortConfig.first())
+
+        val custom = SourceSortConfig(
+            priorityOrder = listOf(
+                SourcePriorityCriterion.QUALITY,
+                SourcePriorityCriterion.SIZE,
+                SourcePriorityCriterion.CACHED,
+                SourcePriorityCriterion.LANGUAGE,
+                SourcePriorityCriterion.HDR,
+                SourcePriorityCriterion.SEEDS,
+            ),
+            qualityPreference = QualityPreference.PREFER_1080P,
+            sizePreference = SizePreference.SMALLEST,
+            languagePreference = SourceLanguagePreference.ORIGINAL_FIRST,
+        )
+        repository().setSourceSortConfig(custom)
+
+        assertEquals(custom, repository().sourceSortConfig.first())
     }
 
     private fun repository(): SettingsRepositoryImpl {

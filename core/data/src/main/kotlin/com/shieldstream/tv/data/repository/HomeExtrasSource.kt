@@ -14,6 +14,8 @@ import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.AgeRatings
+import com.shieldstream.tv.domain.ImdbRatingRepository
+import com.shieldstream.tv.domain.NoOpImdbRatingRepository
 import com.shieldstream.tv.domain.mapConcurrent
 import com.shieldstream.tv.network.dto.TmdbImagesDto
 import com.shieldstream.tv.network.dto.TmdbSearchResultDto
@@ -35,6 +37,7 @@ class HomeExtrasSource @Inject constructor(
     @ApplicationContext context: Context,
     private val store: TokenStore,
     private val texts: Texts,
+    private val imdbRatings: ImdbRatingRepository = NoOpImdbRatingRepository,
 ) {
     private val key: String get() = store.tmdbKey.orEmpty()
     private val prefs = context.getSharedPreferences("featured", Context.MODE_PRIVATE)
@@ -430,6 +433,7 @@ class HomeExtrasSource @Inject constructor(
                 rating = d.vote_average.toFloat(),
                 genres = d.genres.map { it.name },
                 releaseDate = d.release_date,
+                imdbRating = imdbRatings.lookupCached(MediaType.MOVIE, pick.id.toString(), d.imdb_id),
             ),
             badge = pick.badge,
             logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_title),
@@ -458,6 +462,7 @@ class HomeExtrasSource @Inject constructor(
                 rating = d.vote_average.toFloat(),
                 genres = d.genres.map { it.name },
                 releaseDate = d.first_air_date,
+                imdbRating = imdbRatings.lookupCached(MediaType.TV, pick.id.toString(), d.external_ids?.imdb_id),
             ),
             badge = pick.badge,
             logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_name),

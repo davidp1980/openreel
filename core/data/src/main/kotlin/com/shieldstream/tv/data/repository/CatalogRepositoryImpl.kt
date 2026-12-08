@@ -26,6 +26,8 @@ import android.util.Log
 import com.shieldstream.tv.domain.AgeRatings
 import com.shieldstream.tv.domain.CatalogCacheRefresher
 import com.shieldstream.tv.domain.CatalogRepository
+import com.shieldstream.tv.domain.ImdbRatingRepository
+import com.shieldstream.tv.domain.NoOpImdbRatingRepository
 import com.shieldstream.tv.domain.mapConcurrent
 import com.shieldstream.tv.domain.IthilLibraryRepository
 import com.shieldstream.tv.domain.IthilAccessRepository
@@ -88,6 +90,7 @@ class CatalogRepositoryImpl @Inject constructor(
     private val ithilAccess: IthilAccessRepository,
     private val itemStore: CatalogItemStore,
     private val diskCache: HomeDiskCache? = null,
+    private val imdbRatings: ImdbRatingRepository = NoOpImdbRatingRepository,
 ) : CatalogRepository, CatalogCacheRefresher {
 
     private val kids: Boolean get() = profiles.active.value.kids
@@ -204,6 +207,20 @@ class CatalogRepositoryImpl @Inject constructor(
         }
     }
 
+    private suspend fun CatalogItem.withLocalImdb(): CatalogItem {
+        val found = imdbRatings.lookupCached(type, id, imdbId) ?: return this
+        return copy(imdbRating = found)
+    }
+
+    private suspend fun List<CatalogItem>.withLocalImdb(): List<CatalogItem> =
+        map { it.withLocalImdb() }
+
+    private suspend fun List<CatalogRow>.withLocalImdbRows(): List<CatalogRow> =
+        map { it.copy(items = it.items.withLocalImdb()) }
+
+    private suspend fun List<FeaturedItem>.withLocalImdbFeatured(): List<FeaturedItem> =
+        map { it.copy(item = it.item.withLocalImdb()) }
+
     override suspend fun getFeatured(filter: HomeFilter): List<FeaturedItem> =
         if (kids) {
             val limit = ageLimit
@@ -214,16 +231,16 @@ class CatalogRepositoryImpl @Inject constructor(
             cachedHome("featured_${filter.name}", HomeDiskCache::readFeatured, HomeDiskCache::writeFeatured) {
                 extras.featured(filter)
             }
-        }
+        }.withLocalImdbFeatured()
 
     override suspend fun getCategoryRows(category: Category, filter: HomeFilter): List<CatalogRow> {
         if (kids && category !in Category.KIDS_SAFE) return emptyList()
         val rows = extras.categoryRows(category, filter)
-        val limit = ageLimit ?: return rows
+        val limit = ageLimit ?: return rows.withLocalImdbRows()
         return rows.mapNotNull { row ->
             val allowed = row.items.filterAllowedByAge(limit)
             if (allowed.isEmpty()) null else row.copy(items = allowed)
-        }
+        }.withLocalImdbRows()
     }
 
     private val key: String get() = store.tmdbKey.orEmpty()
@@ -237,7 +254,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override suspend fun getHome(filter: HomeFilter, maxItems: Int): List<CatalogRow> {
         val pages = ((maxItems + TMDB_PAGE_SIZE - 1) / TMDB_PAGE_SIZE).coerceIn(1, MAX_HOME_PAGES)
-        return if (kids) {
+        val rows = if (kids) {
             val limit = ageLimit
             cachedHome("home_kids_${filter.name}_age_${limit ?: "any"}_p$pages", HomeDiskCache::readRows, HomeDiskCache::writeRows) {
                 loadHome(kidsRowsFor(filter), pages, limit)
@@ -247,6 +264,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 loadHome(rowsFor(filter), pages, ageLimit = null)
             }
         }
+        return rows.withLocalImdbRows()
     }
 
     private suspend fun loadHome(specs: List<RowSpec>, pages: Int, ageLimit: Int? = null): List<CatalogRow> = coroutineScope {
@@ -467,7 +485,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 .take(20)
         } else {
             tmdb.trendingAll(key).results.mapNotNull { it.toCatalogItemOrNull() }.filter { it.posterUrl != null }
-        }
+        }.withLocalImdb()
 
     override suspend fun search(query: String): List<CatalogItem> = coroutineScope {
         val moviesDeferred = async {
@@ -510,6 +528,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
         SearchRanking.rank(query, movieCandidates + tvCandidates)
             .filterAllowedByAge(ageLimit)
+            .withLocalImdb()
     }
 
     private suspend fun kidsMovies(extra: Map<String, String>, genres: String = "16|10751"): List<CatalogItem> =
@@ -592,7 +611,7 @@ class CatalogRepositoryImpl @Inject constructor(
             }
             recommendationCache[cacheKey] = Cached(System.currentTimeMillis(), loaded)
             loaded
-        }
+        }.withLocalImdb()
     }
 
     private suspend fun movieRecommendations(id: Int, limit: Int?): List<CatalogItem> {
@@ -626,11 +645,13 @@ class CatalogRepositoryImpl @Inject constructor(
             .filter { it.posterUrl != null }
 
     override suspend fun getDetails(item: CatalogItem): CatalogDetails {
-        val id = item.id.toIntOrNull() ?: return CatalogDetails(item)
+        val id = item.id.toIntOrNull() ?: return CatalogDetails(item, imdbRating = item.imdbRating)
         val directorLabel = texts.get(StringsR.string.data_director)
         val creatorLabel = texts.get(StringsR.string.data_creator)
         return if (item.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key, append = TV_DETAILS_APPEND)
+            val resolvedImdbId = d.external_ids?.imdb_id ?: item.imdbId
+            val imdb = imdbRatings.lookupCached(MediaType.TV, item.id, resolvedImdbId)
             val resolvedTitle = if (!Lang.isEnglish) {
                 spainSpanishTitle(d.translations) ?: d.name.ifBlank { item.title }
             } else {
@@ -639,10 +660,11 @@ class CatalogRepositoryImpl @Inject constructor(
             CatalogDetails(
                 item = item.copy(
                     title = resolvedTitle,
-                    imdbId = d.external_ids?.imdb_id ?: item.imdbId,
+                    imdbId = resolvedImdbId,
                     overview = d.overview.ifBlank { item.overview },
                     backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
                     releaseDate = d.first_air_date ?: item.releaseDate,
+                    imdbRating = imdb ?: item.imdbRating,
                 ),
                 logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_name),
                 originalTitle = englishTitle(d.translations) ?: d.original_name,
@@ -661,9 +683,12 @@ class CatalogRepositoryImpl @Inject constructor(
                     creatorLabel = creatorLabel,
                 ),
                 minimumAge = d.content_ratings.minimumAge().also { cacheMinimumAge(MediaType.TV, item.id, it) },
+                imdbRating = imdb ?: item.imdbRating,
             )
         } else {
             val d = tmdb.movieDetails(id, key, append = MOVIE_DETAILS_APPEND)
+            val resolvedImdbId = d.imdb_id ?: item.imdbId
+            val imdb = imdbRatings.lookupCached(MediaType.MOVIE, item.id, resolvedImdbId)
             val resolvedTitle = if (!Lang.isEnglish) {
                 spainSpanishTitle(d.translations) ?: d.title.ifBlank { item.title }
             } else {
@@ -672,10 +697,11 @@ class CatalogRepositoryImpl @Inject constructor(
             CatalogDetails(
                 item = item.copy(
                     title = resolvedTitle,
-                    imdbId = d.imdb_id ?: item.imdbId,
+                    imdbId = resolvedImdbId,
                     overview = d.overview.ifBlank { item.overview },
                     backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
                     releaseDate = d.release_date ?: item.releaseDate,
+                    imdbRating = imdb ?: item.imdbRating,
                 ),
                 logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_title),
                 originalTitle = englishTitle(d.translations) ?: d.original_title,
@@ -688,6 +714,7 @@ class CatalogRepositoryImpl @Inject constructor(
                     creatorLabel = creatorLabel,
                 ),
                 minimumAge = d.release_dates.minimumAge().also { cacheMinimumAge(MediaType.MOVIE, item.id, it) },
+                imdbRating = imdb ?: item.imdbRating,
             )
         }
     }
@@ -701,7 +728,7 @@ class CatalogRepositoryImpl @Inject constructor(
         } else {
             withPosters
         }
-        return person.copy(filmography = filtered)
+        return person.copy(filmography = filtered.withLocalImdb())
     }
 
     private val itemCache = ConcurrentHashMap<String, CatalogItem>()
@@ -709,7 +736,7 @@ class CatalogRepositoryImpl @Inject constructor(
     override suspend fun getItem(type: MediaType, id: String): CatalogItem? {
         val limit = ageLimit
         if (limit != null && !isAllowedByAge(type, id, limit)) return null
-        cachedItem(type, id)?.let { return it }
+        cachedItem(type, id)?.let { return it.withLocalImdb() }
         // A show's item comes from the same TMDB request as its airing data. Sharing it fills both
         // caches with one download; separately, Home and My List fetched every show twice.
         if (type == MediaType.TV) return getShowAiring(id)?.item
@@ -719,8 +746,17 @@ class CatalogRepositoryImpl @Inject constructor(
     // Persisted items may be stale; refreshStaleItems updates them while content plays.
     override suspend fun cachedItem(type: MediaType, id: String): CatalogItem? {
         val cacheKey = "${type.name}_$id"
-        itemCache[cacheKey]?.let { return it }
-        return itemStore.get(type, id)?.item?.also { itemCache[cacheKey] = it }
+        itemCache[cacheKey]?.let { cached ->
+            val peeked = imdbRatings.peek(type, id, cached.imdbId)
+            return if (peeked != null && cached.imdbRating != peeked) cached.copy(imdbRating = peeked) else cached
+        }
+        return itemStore.get(type, id)?.item?.let { stored ->
+            imdbRatings.recordImdbId(type, id, stored.imdbId)
+            val peeked = imdbRatings.peek(type, id, stored.imdbId)
+            val enriched = if (peeked != null) stored.copy(imdbRating = peeked) else stored
+            itemCache[cacheKey] = enriched
+            enriched
+        }
     }
 
     override suspend fun refreshStaleItems() {
@@ -760,6 +796,7 @@ class CatalogRepositoryImpl @Inject constructor(
             rating = d.vote_average.toFloat(),
             genres = d.genres.map { it.name },
             releaseDate = d.release_date,
+            imdbRating = imdbRatings.lookupCached(MediaType.MOVIE, id, d.imdb_id),
         )
         itemCache[item.key] = item
         itemStore.put(item)
@@ -777,9 +814,10 @@ class CatalogRepositoryImpl @Inject constructor(
         return airingLocks.getOrPut(id) { Mutex() }.withLock {
             airingCache[id]?.takeIf { System.currentTimeMillis() - it.at < AIRING_CACHE_MS }?.let { return@withLock it.value }
             val d = tmdb.tvDetails(tmdbId, key, append = "external_ids")
+            val resolvedImdbId = d.external_ids?.imdb_id
             val item = CatalogItem(
                 id = id,
-                imdbId = d.external_ids?.imdb_id,
+                imdbId = resolvedImdbId,
                 type = MediaType.TV,
                 title = d.name,
                 overview = d.overview,
@@ -789,6 +827,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 rating = d.vote_average.toFloat(),
                 genres = d.genres.map { it.name },
                 releaseDate = d.first_air_date,
+                imdbRating = imdbRatings.lookupCached(MediaType.TV, id, resolvedImdbId),
             )
             ShowAiring(
                 item = item,
@@ -1138,7 +1177,9 @@ class CatalogRepositoryImpl @Inject constructor(
             } else {
                 tmdb.movieExternalIds(numericId, key).imdb_id
             }
-        }.getOrNull()
+        }.getOrNull()?.also { resolved ->
+            imdbRatings.recordImdbId(item.type, item.id, resolved)
+        }
     }
 
     private fun englishTitle(t: TmdbTranslationsDto?): String? =

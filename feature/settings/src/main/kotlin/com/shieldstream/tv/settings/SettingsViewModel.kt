@@ -29,7 +29,12 @@ import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.MemoryProfile
 import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.QualityPreference
+import com.shieldstream.tv.model.SizePreference
 import com.shieldstream.tv.model.SourceExclusions
+import com.shieldstream.tv.model.SourceLanguagePreference
+import com.shieldstream.tv.model.SourcePriorityCriterion
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.SubtitleAppearance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -216,6 +221,37 @@ class SettingsViewModel @Inject constructor(
 
     fun setHdrPreference(preference: HdrPreference) {
         viewModelScope.launch { settings.setHdrPreference(preference) }
+    }
+
+    val sourceSortConfig: StateFlow<SourceSortConfig> = settings.sourceSortConfig
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SourceSortConfig.DEFAULT)
+
+    fun setSourceLanguagePreference(preference: SourceLanguagePreference) {
+        viewModelScope.launch {
+            settings.setSourceSortConfig(settings.sourceSortConfig.first().copy(languagePreference = preference))
+        }
+    }
+
+    fun setQualityPreference(preference: QualityPreference) {
+        viewModelScope.launch {
+            settings.setSourceSortConfig(settings.sourceSortConfig.first().copy(qualityPreference = preference))
+        }
+    }
+
+    fun setSizePreference(preference: SizePreference) {
+        viewModelScope.launch {
+            settings.setSourceSortConfig(settings.sourceSortConfig.first().copy(sizePreference = preference))
+        }
+    }
+
+    fun moveSourcePriority(criterion: SourcePriorityCriterion, delta: Int, wrap: Boolean = false) {
+        viewModelScope.launch {
+            settings.setSourceSortConfig(settings.sourceSortConfig.first().move(criterion, delta, wrap))
+        }
+    }
+
+    fun resetSourceSortConfig() {
+        viewModelScope.launch { settings.setSourceSortConfig(SourceSortConfig.DEFAULT) }
     }
 
     fun setMaxSourceSize(maxSizeBytes: Long?) {

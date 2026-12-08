@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.74] - 2026-12-08
+
+### Added
+
+- **Local IMDb ratings across all screens (`ImdbRatingIndex`, `ImdbIdStore`, `ImdbRatingRepositoryImpl`, `ImdbRatingsSyncWorker`, `ImdbRatingBadge`, `PosterCard`, `ContinueCard`, `UpNextCard`, `DetailsScreen`, `Billboard`, `HomeScreen`, `CalendarDayPanel`):**
+  - Download IMDb's public `title.ratings.tsv.gz` dataset in the background into a compact local binary index (`filesDir/imdb/ratings.bin`, daily conditional refresh) paired with a persistent `tmdbId → imdbId` cache (`cacheDir/tmdb_imdb_ids.json`).
+  - Display official IMDb scores and badges across Details (with compact vote count), Billboard, Home Hero, Calendar, Continue Watching, Up Next, and all poster cards/grids (Home, My List, Search, Categories, Recommendations, Person), resolving unseen titles on demand with bounded concurrency.
+- **Configurable source sorting & filtering (`SourceSortConfig`, `PrioritizeSourcesUseCase`, `SettingsRepositoryImpl`, `SettingsScreen`, `DetailsScreen`):**
+  - Add configurable automatic playback priority in Settings: reorderable criteria (`Language`, `Cached`, `Quality`, `HDR`, `Size`, `Seeds`) with per-criterion preferences for language (`Profile` / `Spanish` / `Original`), target quality (`Max 4K` / `1080p` / `720p`), and file size (`Largest` / `Smallest`).
+  - Expand the Details source picker panel with `Quality ↓` and `Language (ES)` sort modes alongside quick filter chips for resolution (`4K` / `1080p` / `720p` / `SD`) and audio language (`ES`, `Dual / Multi`).
+
 ## [1.0.73] - 2026-12-07
 
 ### Fixed

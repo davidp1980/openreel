@@ -94,6 +94,7 @@ import com.shieldstream.tv.model.Episode
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.strings.localizedCode
 import com.shieldstream.tv.model.HdrType
+import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.WatchProgress
 import com.shieldstream.tv.ui.component.ActionDockCard
@@ -103,6 +104,7 @@ import com.shieldstream.tv.ui.component.AppIcons
 import com.shieldstream.tv.ui.component.BackdropScrim
 import com.shieldstream.tv.ui.component.ScrimmedBackdropImage
 import com.shieldstream.tv.ui.component.BottomActionDialog
+import com.shieldstream.tv.ui.component.ImdbInlineRating
 import com.shieldstream.tv.ui.component.LineIcons
 import com.shieldstream.tv.ui.component.SourceMediaBadges
 import com.shieldstream.tv.ui.component.ProvideMinimalScroll
@@ -111,6 +113,7 @@ import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.formatEpisodeDate
 import com.shieldstream.tv.ui.component.onBackKey
 import com.shieldstream.tv.ui.component.rememberCardFocusScale
+import com.shieldstream.tv.ui.component.rememberImdbRating
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 import kotlinx.coroutines.launch
@@ -1223,14 +1226,20 @@ private fun seasonWatchedLabel(state: DetailsUiState.Content): String? {
 @Composable
 private fun MetaRow(details: CatalogDetails, state: DetailsUiState.Content) {
     val item = details.item
+    val imdb = (details.imdbRating ?: rememberImdbRating(item, debounceMs = 0L))?.takeIf { it.score > 0f }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        item.rating?.takeIf { it > 0f }?.let {
-            Text(
-                text = localizedStringResource(StringsR.string.details_rating, (it * 10).toInt()),
-                color = Green,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            )
+        if (imdb != null) {
+            ImdbInlineRating(rating = imdb, showVotes = true)
             Spacer(Modifier.width(14.dp))
+        } else {
+            item.rating?.takeIf { it > 0f }?.let {
+                Text(
+                    text = localizedStringResource(StringsR.string.details_rating, (it * 10).toInt()),
+                    color = Green,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+                Spacer(Modifier.width(14.dp))
+            }
         }
         item.year?.let {
             Text(it.toString(), color = Color.White, style = MaterialTheme.typography.bodyMedium)
@@ -1577,8 +1586,10 @@ private fun EpisodeCard(
     }
 }
 
-private enum class SourceSortOrder(val labelRes: Int) {
+internal enum class SourceSortOrder(val labelRes: Int) {
     RECOMMENDED(StringsR.string.details_sort_recommended),
+    QUALITY_DESC(StringsR.string.details_sort_quality_desc),
+    LANGUAGE_ES(StringsR.string.details_sort_language_es),
     SIZE_DESC(StringsR.string.details_sort_size_desc),
     SIZE_ASC(StringsR.string.details_sort_size_asc),
     SEEDS_DESC(StringsR.string.details_sort_seeds);
@@ -1586,8 +1597,49 @@ private enum class SourceSortOrder(val labelRes: Int) {
     fun next(): SourceSortOrder = entries[(ordinal + 1) % entries.size]
 }
 
-private fun List<StreamSource>.sortedForPanel(order: SourceSortOrder): List<StreamSource> = when (order) {
+internal enum class SourceQualityFilter(val quality: Quality?) {
+    ALL(null),
+    UHD_2160(Quality.UHD_2160),
+    FHD_1080(Quality.FHD_1080),
+    HD_720(Quality.HD_720),
+    SD(Quality.SD),
+}
+
+internal enum class SourceLanguageFilter {
+    ALL,
+    SPANISH,
+    MULTI,
+}
+
+internal fun List<StreamSource>.filterForPanel(
+    quality: SourceQualityFilter,
+    language: SourceLanguageFilter,
+): List<StreamSource> = filter { source ->
+    val qualityMatch = quality.quality == null || source.quality == quality.quality
+    val languageMatch = when (language) {
+        SourceLanguageFilter.ALL -> true
+        SourceLanguageFilter.SPANISH -> source.advertisesSpanishAudio || "ES" in source.languages
+        SourceLanguageFilter.MULTI -> source.spanishAudioScore == 4 ||
+            "MULTI" in source.languages ||
+            source.languages.size >= 2 ||
+            source.title.contains("dual", ignoreCase = true) ||
+            source.title.contains("multi", ignoreCase = true)
+    }
+    qualityMatch && languageMatch
+}
+
+internal fun List<StreamSource>.sortedForPanel(order: SourceSortOrder): List<StreamSource> = when (order) {
     SourceSortOrder.RECOMMENDED -> this
+    SourceSortOrder.QUALITY_DESC -> sortedWith(
+        compareByDescending<StreamSource> { it.quality.rank }
+            .thenByDescending { it.hdrType.rank }
+            .thenByDescending { it.sizeBytes },
+    )
+    SourceSortOrder.LANGUAGE_ES -> sortedWith(
+        compareByDescending<StreamSource> { it.spanishAudioScore }
+            .thenByDescending { it.quality.rank }
+            .thenByDescending { it.sizeBytes },
+    )
     SourceSortOrder.SIZE_DESC -> sortedByDescending { it.sizeBytes }
     SourceSortOrder.SIZE_ASC -> sortedWith(compareBy<StreamSource> { it.sizeBytes <= 0L }.thenBy { it.sizeBytes })
     SourceSortOrder.SEEDS_DESC -> sortedWith(
@@ -1616,17 +1668,59 @@ private fun SourcesPanel(
         state.sourceExclusions.filter(allSources).filter { !spanishOnly || it.advertisesSpanishAudio }
     }
     val providers = (eligibleSources.map { it.provider }.filter { it.isNotBlank() } + unavailable.keys).distinct()
+    val availableQualities = remember(eligibleSources) {
+        listOf(
+            SourceQualityFilter.UHD_2160,
+            SourceQualityFilter.FHD_1080,
+            SourceQualityFilter.HD_720,
+            SourceQualityFilter.SD,
+        ).filter { qf -> eligibleSources.any { it.quality == qf.quality } }
+    }
+    val hasSpanishSources = remember(eligibleSources) {
+        eligibleSources.any { it.advertisesSpanishAudio || "ES" in it.languages }
+    }
+    val hasMultiSources = remember(eligibleSources) {
+        eligibleSources.any {
+            it.spanishAudioScore == 4 ||
+                "MULTI" in it.languages ||
+                it.languages.size >= 2 ||
+                it.title.contains("dual", ignoreCase = true) ||
+                it.title.contains("multi", ignoreCase = true)
+        }
+    }
     var selectedProvider by remember { mutableStateOf<String?>(null) }
+    var qualityFilter by remember { mutableStateOf(SourceQualityFilter.ALL) }
+    var languageFilter by remember { mutableStateOf(SourceLanguageFilter.ALL) }
     var sortOrder by remember { mutableStateOf(SourceSortOrder.RECOMMENDED) }
     val activeProvider = selectedProvider?.takeIf { it in providers }
-    val sources = eligibleSources.filter { activeProvider == null || it.provider == activeProvider }
+    val activeQuality = qualityFilter.takeIf { it == SourceQualityFilter.ALL || it in availableQualities } ?: SourceQualityFilter.ALL
+    val activeLanguage = when (languageFilter) {
+        SourceLanguageFilter.SPANISH -> if (hasSpanishSources) SourceLanguageFilter.SPANISH else SourceLanguageFilter.ALL
+        SourceLanguageFilter.MULTI -> if (hasMultiSources) SourceLanguageFilter.MULTI else SourceLanguageFilter.ALL
+        SourceLanguageFilter.ALL -> SourceLanguageFilter.ALL
+    }
+    val sources = eligibleSources
+        .filter { activeProvider == null || it.provider == activeProvider }
+        .filterForPanel(activeQuality, activeLanguage)
     val displayedSources = remember(sources, sortOrder) { sources.sortedForPanel(sortOrder) }
     val visibleUnavailable = unavailable.filterKeys { activeProvider == null || it == activeProvider }
-    var initialFocused by remember(activeProvider, sortOrder) { mutableStateOf(false) }
+    var initialFocused by remember(activeProvider, activeQuality, activeLanguage, sortOrder) { mutableStateOf(false) }
     LaunchedEffect(providers) {
         if (selectedProvider != null && selectedProvider !in providers) selectedProvider = null
     }
-    LaunchedEffect(activeProvider, sortOrder, displayedSources.isNotEmpty()) {
+    LaunchedEffect(availableQualities) {
+        if (qualityFilter != SourceQualityFilter.ALL && qualityFilter !in availableQualities) {
+            qualityFilter = SourceQualityFilter.ALL
+        }
+    }
+    LaunchedEffect(hasSpanishSources, hasMultiSources) {
+        if (languageFilter == SourceLanguageFilter.SPANISH && !hasSpanishSources) {
+            languageFilter = SourceLanguageFilter.ALL
+        } else if (languageFilter == SourceLanguageFilter.MULTI && !hasMultiSources) {
+            languageFilter = SourceLanguageFilter.ALL
+        }
+    }
+    LaunchedEffect(activeProvider, activeQuality, activeLanguage, sortOrder, displayedSources.isNotEmpty()) {
         if (displayedSources.isNotEmpty()) {
             if (!initialFocused) {
                 initialFocused = true
@@ -1677,6 +1771,59 @@ private fun SourcesPanel(
                                 highlighted = activeProvider == provider,
                                 onClick = { selectedProvider = provider },
                             )
+                        }
+                    }
+                }
+                if (availableQualities.size > 1 || hasSpanishSources || hasMultiSources) {
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (availableQualities.size > 1) {
+                            item(key = "filter-quality-all") {
+                                SourcePanelChip(
+                                    text = localizedStringResource(StringsR.string.details_filter_all),
+                                    highlighted = activeQuality == SourceQualityFilter.ALL,
+                                    onClick = { qualityFilter = SourceQualityFilter.ALL },
+                                )
+                            }
+                            items(availableQualities, key = { "filter-quality:${it.name}" }) { qf ->
+                                SourcePanelChip(
+                                    text = qf.quality?.label.orEmpty(),
+                                    highlighted = activeQuality == qf,
+                                    onClick = {
+                                        qualityFilter = if (activeQuality == qf) SourceQualityFilter.ALL else qf
+                                    },
+                                )
+                            }
+                        }
+                        if (hasSpanishSources) {
+                            item(key = "filter-lang-es") {
+                                SourcePanelChip(
+                                    text = localizedStringResource(StringsR.string.details_filter_spanish),
+                                    highlighted = activeLanguage == SourceLanguageFilter.SPANISH,
+                                    onClick = {
+                                        languageFilter = if (activeLanguage == SourceLanguageFilter.SPANISH) {
+                                            SourceLanguageFilter.ALL
+                                        } else {
+                                            SourceLanguageFilter.SPANISH
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        if (hasMultiSources) {
+                            item(key = "filter-lang-multi") {
+                                SourcePanelChip(
+                                    text = localizedStringResource(StringsR.string.details_filter_multi),
+                                    highlighted = activeLanguage == SourceLanguageFilter.MULTI,
+                                    onClick = {
+                                        languageFilter = if (activeLanguage == SourceLanguageFilter.MULTI) {
+                                            SourceLanguageFilter.ALL
+                                        } else {
+                                            SourceLanguageFilter.MULTI
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }

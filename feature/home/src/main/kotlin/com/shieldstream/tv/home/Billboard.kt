@@ -63,6 +63,8 @@ import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.FeaturedBadge
 import com.shieldstream.tv.strings.localizedLabel
 import com.shieldstream.tv.strings.localizedTitle
+import com.shieldstream.tv.ui.component.ImdbInlineRating
+import com.shieldstream.tv.ui.component.rememberImdbRating
 import com.shieldstream.tv.model.FeaturedItem
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.ui.component.AppIcons
@@ -290,15 +292,25 @@ private fun MetaLine(featured: FeaturedItem) {
                     .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
-        item.rating?.takeIf { it > 0f }?.let { rating ->
+        val imdb = rememberImdbRating(item, debounceMs = 0L)
+        if (imdb != null) {
             Spacer(Modifier.width(12.dp))
-            Text("★", color = Color(0xFFFFC94A), style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = String.format(UiLocale, "%.1f", rating),
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+            ImdbInlineRating(
+                rating = imdb,
+                showVotes = false,
+                scoreStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
+        } else {
+            item.rating?.takeIf { it > 0f }?.let { rating ->
+                Spacer(Modifier.width(12.dp))
+                Text("★", color = Color(0xFFFFC94A), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = String.format(UiLocale, "%.1f", rating),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                )
+            }
         }
     }
 }

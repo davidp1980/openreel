@@ -45,8 +45,10 @@ import com.shieldstream.tv.strings.localizedCode
 import com.shieldstream.tv.strings.localizedPluralResource
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.ui.component.AppIcons
+import com.shieldstream.tv.ui.component.ImdbPosterBadge
 import com.shieldstream.tv.ui.component.PosterCard
 import com.shieldstream.tv.ui.component.StatusPill
+import com.shieldstream.tv.ui.component.rememberImdbRating
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
 import com.shieldstream.tv.ui.theme.CalendarColors
@@ -176,6 +178,7 @@ private fun ReleasePoster(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
+    val imdb = rememberImdbRating(release.item, debounceMs = 100L)
     CalendarPosterCard(
         item = release.item,
         meta = null,
@@ -184,7 +187,14 @@ private fun ReleasePoster(
         onFocused = onFocused,
         onClick = onClick,
         modifier = modifier,
-        topEnd = { RatingBadge(release.rating) },
+        showImdbBadge = false,
+        topEnd = {
+            if (imdb != null) {
+                ImdbPosterBadge(imdb.score)
+            } else {
+                RatingBadge(release.rating)
+            }
+        },
     )
 }
 
@@ -201,6 +211,7 @@ internal fun CalendarPosterCard(
     onFocused: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showImdbBadge: Boolean = true,
     topEnd: (@Composable () -> Unit)?,
 ) {
     // The caption sits outside the shared card so titles can wrap to two lines; the card's own
@@ -212,6 +223,7 @@ internal fun CalendarPosterCard(
             modifier = modifier,
             onFocused = onFocused,
             width = PanelMetrics.PosterWidth,
+            showImdbBadge = showImdbBadge,
             overlay = {
                 // Watched: the artwork at ~45% over the black canvas; badges stay at full strength.
                 if (dimmed) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))

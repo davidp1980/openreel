@@ -4,10 +4,12 @@ import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +63,7 @@ fun PosterCard(
     width: Dp = PosterWidth,
     onLongClick: (() -> Unit)? = null,
     newEpisodeCount: Int = 0,
+    showImdbBadge: Boolean = true,
     overlay: @Composable BoxScope.() -> Unit = {},
     caption: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
@@ -115,6 +118,16 @@ fun PosterCard(
                         .align(Alignment.TopEnd)
                         .padding(6.dp),
                 )
+            }
+            if (showImdbBadge) {
+                rememberImdbRating(item)?.let { imdb ->
+                    ImdbPosterBadge(
+                        score = imdb.score,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(5.dp),
+                    )
+                }
             }
         }
         if (caption != null) {
@@ -234,13 +247,24 @@ fun ContinueCard(
                     .padding(8.dp),
             )
         }
-        if (newEpisodeCount > 0) {
-            StatusPill(
-                text = localizedPluralResource(R.plurals.poster_new_episodes, newEpisodeCount, newEpisodeCount),
+        val imdb = rememberImdbRating(item)
+        if (newEpisodeCount > 0 || imdb != null) {
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(8.dp),
-            )
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (newEpisodeCount > 0) {
+                    StatusPill(
+                        text = localizedPluralResource(R.plurals.poster_new_episodes, newEpisodeCount, newEpisodeCount),
+                    )
+                }
+                if (imdb != null) {
+                    ImdbPosterBadge(score = imdb.score)
+                }
+            }
         }
         Text(
             text = item.title,

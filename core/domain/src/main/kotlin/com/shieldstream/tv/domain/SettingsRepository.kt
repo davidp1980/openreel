@@ -5,6 +5,7 @@ import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.SourceExclusions
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitlePreference
 import com.shieldstream.tv.model.VideoFit
@@ -91,6 +92,9 @@ interface SettingsRepository {
 
     val hdrPreference: Flow<HdrPreference> get() = flowOf(HdrPreference.AUTOMATIC)
     suspend fun setHdrPreference(preference: HdrPreference) {}
+
+    val sourceSortConfig: Flow<SourceSortConfig> get() = flowOf(SourceSortConfig.DEFAULT)
+    suspend fun setSourceSortConfig(config: SourceSortConfig) {}
 
     /** Servicio debrid en uso (AllDebrid por defecto). */
     val debridService: Flow<DebridService>

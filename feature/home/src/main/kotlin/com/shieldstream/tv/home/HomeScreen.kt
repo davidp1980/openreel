@@ -78,6 +78,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.CatalogRow
+import com.shieldstream.tv.ui.component.ImdbInlineRating
+import com.shieldstream.tv.ui.component.rememberImdbRating
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.ContinueInfo
 import com.shieldstream.tv.model.FeaturedItem
@@ -1085,6 +1087,7 @@ private fun HeroBackdrop(item: CatalogItem, modifier: Modifier = Modifier) {
 
 @Composable
 private fun HeroInfo(item: CatalogItem) {
+    val imdb = rememberImdbRating(item, debounceMs = 0L)
     Column {
         Text(
             text = item.title,
@@ -1094,20 +1097,30 @@ private fun HeroInfo(item: CatalogItem) {
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = metaLine(item),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.62f),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val metaText = buildList {
+                add(if (item.type == MediaType.TV) localizedStringResource(StringsR.string.home_series) else localizedStringResource(StringsR.string.home_movie))
+                item.year?.let { add(it.toString()) }
+                if (imdb == null) {
+                    item.rating?.takeIf { it > 0f }?.let { add("★ " + String.format(Lang.locale, "%.1f", it)) }
+                }
+            }.joinToString("  ·  ")
+            Text(
+                text = metaText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.62f),
+            )
+            if (imdb != null) {
+                Text(
+                    text = "  ·  ",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.62f),
+                )
+                ImdbInlineRating(rating = imdb, showVotes = false)
+            }
+        }
     }
 }
-
-@Composable
-private fun metaLine(item: CatalogItem): String = buildList {
-    add(if (item.type == MediaType.TV) localizedStringResource(StringsR.string.home_series) else localizedStringResource(StringsR.string.home_movie))
-    item.year?.let { add(it.toString()) }
-    item.rating?.takeIf { it > 0f }?.let { add("★ " + String.format(Lang.locale, "%.1f", it)) }
-}.joinToString("  ·  ")
 
 private val BillboardBackground = Brush.verticalGradient(listOf(AppColors.BackgroundRaised, Color.Black))
 private val SkeletonColor = AppColors.Placeholder

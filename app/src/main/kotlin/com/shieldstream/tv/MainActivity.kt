@@ -7,12 +7,18 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.lifecycleScope
+import com.shieldstream.tv.domain.ImdbRatingRepository
 import com.shieldstream.tv.domain.IthilUpdateRepository
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.UpdateRepository
+import com.shieldstream.tv.model.CatalogItem
+import com.shieldstream.tv.model.ImdbRating
+import com.shieldstream.tv.ui.component.ImdbRatingLookup
+import com.shieldstream.tv.ui.component.LocalImdbRatingLookup
 import com.shieldstream.tv.ui.theme.LocalLightweightUi
 import com.shieldstream.tv.ui.theme.LocalSoftBackdrops
 import com.shieldstream.tv.ui.theme.LocalHighResBackdrops
@@ -48,6 +54,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var watchNext: WatchNextManager
 
+    @Inject
+    lateinit var imdbRatings: ImdbRatingRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
@@ -57,10 +66,20 @@ class MainActivity : ComponentActivity() {
             val lightweightUi by settings.lightweightUi.collectAsState(initial = settings.lightweightUiEnabled)
             val softBackdrops by settings.softBackdrops.collectAsState(initial = settings.softBackdropsEnabled)
             val highResBackdrops by settings.highResBackdrops.collectAsState(initial = settings.highResBackdropsEnabled)
+            val imdbLookup = remember(imdbRatings) {
+                object : ImdbRatingLookup {
+                    override val revision = imdbRatings.revision
+                    override fun peek(item: CatalogItem): ImdbRating? =
+                        imdbRatings.peek(item.type, item.id, item.imdbId)
+                    override suspend fun resolve(item: CatalogItem): ImdbRating? =
+                        imdbRatings.resolveForItem(item)
+                }
+            }
             CompositionLocalProvider(
                 LocalLightweightUi provides lightweightUi,
                 LocalSoftBackdrops provides softBackdrops,
                 LocalHighResBackdrops provides highResBackdrops,
+                LocalImdbRatingLookup provides imdbLookup,
             ) {
                 OpenReelTheme {
                     AppNavHost(

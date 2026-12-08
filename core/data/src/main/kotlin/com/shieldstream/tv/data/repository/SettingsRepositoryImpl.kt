@@ -18,7 +18,12 @@ import com.shieldstream.tv.model.DeviceProfile
 import com.shieldstream.tv.model.HdrPreference
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.QualityPreference
+import com.shieldstream.tv.model.SizePreference
 import com.shieldstream.tv.model.SourceExclusions
+import com.shieldstream.tv.model.SourceLanguagePreference
+import com.shieldstream.tv.model.SourcePriorityCriterion
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitlePreference
 import com.shieldstream.tv.model.VideoFit
@@ -242,6 +247,42 @@ class SettingsRepositoryImpl @Inject constructor(
         hdrPreferenceFlow.value = preference
     }
 
+    private val sourceSortConfigFlow = MutableStateFlow(readSourceSortConfig())
+    override val sourceSortConfig: Flow<SourceSortConfig> = sourceSortConfigFlow
+
+    override suspend fun setSourceSortConfig(config: SourceSortConfig) {
+        val normalized = config.normalized()
+        prefs.edit()
+            .putString(KEY_SOURCE_PRIORITY_ORDER, normalized.priorityOrder.joinToString(",") { it.name })
+            .putString(KEY_SOURCE_QUALITY_PREFERENCE, normalized.qualityPreference.name)
+            .putString(KEY_SOURCE_SIZE_PREFERENCE, normalized.sizePreference.name)
+            .putString(KEY_SOURCE_LANGUAGE_PREFERENCE, normalized.languagePreference.name)
+            .apply()
+        sourceSortConfigFlow.value = normalized
+    }
+
+    private fun readSourceSortConfig(): SourceSortConfig {
+        val order = prefs.getString(KEY_SOURCE_PRIORITY_ORDER, null)
+            ?.split(',')
+            ?.mapNotNull { name -> SourcePriorityCriterion.entries.firstOrNull { it.name == name.trim() } }
+            ?: SourceSortConfig.DEFAULT_ORDER
+        val quality = prefs.getString(KEY_SOURCE_QUALITY_PREFERENCE, null)
+            ?.let { name -> QualityPreference.entries.firstOrNull { it.name == name } }
+            ?: QualityPreference.HIGHEST
+        val size = prefs.getString(KEY_SOURCE_SIZE_PREFERENCE, null)
+            ?.let { name -> SizePreference.entries.firstOrNull { it.name == name } }
+            ?: SizePreference.LARGEST
+        val language = prefs.getString(KEY_SOURCE_LANGUAGE_PREFERENCE, null)
+            ?.let { name -> SourceLanguagePreference.entries.firstOrNull { it.name == name } }
+            ?: SourceLanguagePreference.FOLLOW_PROFILE
+        return SourceSortConfig(
+            priorityOrder = order,
+            qualityPreference = quality,
+            sizePreference = size,
+            languagePreference = language,
+        ).normalized()
+    }
+
     override suspend fun setDebridService(service: DebridService) {
         prefs.edit().putString(KEY_DEBRID, service.name).apply()
         debridFlow.value = service
@@ -317,6 +358,10 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_EXCLUDED_AUDIO_CODECS = "source_excluded_audio_codecs"
         const val KEY_MAX_SOURCE_SIZE_BYTES = "source_max_size_bytes"
         const val KEY_HDR_PREFERENCE = "hdr_preference"
+        const val KEY_SOURCE_PRIORITY_ORDER = "source_priority_order"
+        const val KEY_SOURCE_QUALITY_PREFERENCE = "source_quality_preference"
+        const val KEY_SOURCE_SIZE_PREFERENCE = "source_size_preference"
+        const val KEY_SOURCE_LANGUAGE_PREFERENCE = "source_language_preference"
         const val KEY_CUSTOM_M3U_URL = "custom_m3u_url"
         const val MIN_BUFFER = 20
         const val MAX_BUFFER = 100
