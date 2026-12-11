@@ -796,7 +796,7 @@ private fun ColumnScope.DoneStep(state: SetupUiState.Ready, onFinish: () -> Unit
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth().weight(1f),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(84.dp).background(Green, CircleShape)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(84.dp).background(AppColors.Success, CircleShape)) {
             Text("✓", color = Color.Black, fontSize = 44.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(16.dp))
@@ -847,15 +847,15 @@ private fun PreferenceSummaryRow(label: String, value: String) {
             .padding(horizontal = 18.dp, vertical = 10.dp),
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = Green)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = AppColors.Success)
     }
 }
 
 @Composable
 private fun SummaryRow(label: String, ok: Boolean, required: Boolean) {
     val (mark, color, note) = when {
-        ok -> Triple("✓", Green, localizedStringResource(SR.setup_set_up))
-        required -> Triple("!", Red, localizedStringResource(SR.setup_missing_required))
+        ok -> Triple("✓", AppColors.Success, localizedStringResource(SR.setup_set_up))
+        required -> Triple("!", AppColors.Error, localizedStringResource(SR.setup_missing_required))
         else -> Triple("–", Muted, localizedStringResource(SR.setup_not_set_optional))
     }
     Row(
