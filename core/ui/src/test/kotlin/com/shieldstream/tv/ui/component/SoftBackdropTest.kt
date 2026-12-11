@@ -89,7 +89,7 @@ class SoftBackdropTest {
         val pixels = IntArray(width * height) { original }
         val pinkBg = 0xFF1F0614.toInt()
         val scrims = listOf(
-            BackdropScrim(horizontal = true, stops = listOf(0f to 1f, 0.5f to 0f), color = Color(pinkBg)),
+            BackdropScrim(horizontal = true, stops = listOf(0f to 1f, 0.1f to 1f, 0.5f to 0f), color = Color(pinkBg)),
         )
         val tile = LeopardTiles.backgroundPixels96
         applyScrims(
