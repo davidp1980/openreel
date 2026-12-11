@@ -1,6 +1,7 @@
 package com.shieldstream.tv.domain
 
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceOptimization
 import com.shieldstream.tv.model.HdrPreference
@@ -103,6 +104,11 @@ interface SettingsRepository {
     /** Optional user-imported M3U/M3U8 playlist URL for Live TV. App-wide; null by default. */
     val customM3uUrl: Flow<String?>
     suspend fun setCustomM3uUrl(url: String?)
+
+    /** Visual theme for the active profile. */
+    val appTheme: Flow<AppTheme> get() = flowOf(AppTheme.DEFAULT)
+    val appThemeCurrent: AppTheme get() = AppTheme.DEFAULT
+    suspend fun setAppTheme(theme: AppTheme) {}
 
     companion object {
         const val DEFAULT_HOME_ROW_ITEM_LIMIT = 30

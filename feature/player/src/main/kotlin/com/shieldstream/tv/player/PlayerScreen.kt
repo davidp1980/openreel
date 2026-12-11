@@ -584,7 +584,7 @@ fun PlayerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.Background)
+            .background(Color.Black)
             .onBackKey(enabled = true, onBack = handlePlayerBack)
             .focusProperties { canFocus = !tracksOpen && !channelListOpen && !liveActionsOpen }
             .focusRequester(focusRequester)

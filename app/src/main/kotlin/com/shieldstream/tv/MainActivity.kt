@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
             watchNextRequest.value = parseWatchNextRequest(intent)
         }
         setContent {
+            val appTheme by settings.appTheme.collectAsState(initial = settings.appThemeCurrent)
             val lightweightUi by settings.lightweightUi.collectAsState(initial = settings.lightweightUiEnabled)
             val softBackdrops by settings.softBackdrops.collectAsState(initial = settings.softBackdropsEnabled)
             val highResBackdrops by settings.highResBackdrops.collectAsState(initial = settings.highResBackdropsEnabled)
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 LocalHighResBackdrops provides highResBackdrops,
                 LocalImdbRatingLookup provides imdbLookup,
             ) {
-                OpenReelTheme {
+                OpenReelTheme(theme = appTheme) {
                     AppNavHost(
                         holder = holder,
                         onExit = { finish() },

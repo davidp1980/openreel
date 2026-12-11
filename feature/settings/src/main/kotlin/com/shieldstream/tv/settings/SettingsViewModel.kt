@@ -21,6 +21,7 @@ import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.StremioAddons
 import com.shieldstream.tv.media.PlaybackPolicyProvider
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.AudioCodec
 import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceCapabilities
@@ -181,6 +182,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setLightweightUi(enabled: Boolean) {
         viewModelScope.launch { settings.setLightweightUi(enabled) }
+    }
+
+    val appTheme: StateFlow<AppTheme> =
+        settings.appTheme.stateIn(viewModelScope, SharingStarted.Eagerly, settings.appThemeCurrent)
+
+    fun setAppTheme(theme: AppTheme) {
+        viewModelScope.launch { settings.setAppTheme(theme) }
     }
 
     val softBackdrops: StateFlow<Boolean> =

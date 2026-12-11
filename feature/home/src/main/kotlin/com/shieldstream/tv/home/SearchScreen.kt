@@ -2,6 +2,7 @@ package com.shieldstream.tv.home
 
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import androidx.activity.compose.BackHandler
@@ -326,11 +327,14 @@ private fun KeyButton(
                 if (it.isFocused) onFocused()
             }
             .clip(AppShapes.Control)
-            .background(if (focused) Color.White else AppColors.Surface)
-            .then(if (focused) Modifier else Modifier.border(1.dp, Color(0xFF2C2C30), AppShapes.Control))
+            .background(if (focused) AppColors.Accent else AppColors.Surface)
+            .then(
+                if (focused) Modifier.leopardFocusBorder(true, AppShapes.Control, defaultWidth = 0.dp, aliWidth = 2.dp)
+                else Modifier.border(1.dp, AppColors.ControlIdle, AppShapes.Control),
+            )
             .tvClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        content(if (focused) Color.Black else Color.White)
+        content(if (focused) AppColors.OnAccent else AppColors.TextPrimary)
     }
 }

@@ -61,6 +61,8 @@ import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.AppShapes
 import com.shieldstream.tv.ui.theme.CalendarColors
 import com.shieldstream.tv.ui.theme.InterFont
+import com.shieldstream.tv.ui.theme.LeopardTiles
+import com.shieldstream.tv.ui.theme.isAliTheme
 
 // The TV viewport is 960 dp wide (1 dp = 2 px at 1080p). Sizes are larger than the original design
 // so the month and the day panel fill the screen, which has no header, logo or key hints.
@@ -356,6 +358,11 @@ internal fun DayCell(
         dots.isNotEmpty() -> CalendarColors.Cell
         else -> Color.Transparent
     }
+    val ali = isAliTheme()
+    val useLeopardRing = ali && ring != null && ring == CalendarColors.FocusRing
+    val episodeColor = CalendarColors.EpisodeDot
+    val releaseColor = CalendarColors.Release
+    val watchedColor = CalendarColors.WatchedDot
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -371,17 +378,33 @@ internal fun DayCell(
                 val radius = CornerRadius(CellRadius.toPx())
                 if (background != Color.Transparent) drawRoundRect(background, cornerRadius = radius)
                 if (ring != null) {
-                    val width = RingWidth.toPx()
-                    drawRoundRect(
-                        color = ring,
-                        topLeft = Offset(width / 2, width / 2),
-                        size = Size(size.width - width, size.height - width),
-                        cornerRadius = radius,
-                        style = Stroke(width),
-                    )
+                    val width = if (useLeopardRing) 3.dp.toPx() else RingWidth.toPx()
+                    if (useLeopardRing) {
+                        drawRoundRect(
+                            brush = LeopardTiles.accentBrush,
+                            topLeft = Offset(width / 2, width / 2),
+                            size = Size(size.width - width, size.height - width),
+                            cornerRadius = radius,
+                            style = Stroke(width),
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = ring,
+                            topLeft = Offset(width / 2, width / 2),
+                            size = Size(size.width - width, size.height - width),
+                            cornerRadius = radius,
+                            style = Stroke(width),
+                        )
+                    }
                 }
                 // The number and dots are centred together, whatever the row height.
-                drawDots(dots, centerY = (size.height - CellContentHeight.toPx()) / 2 + DotCenterY.toPx())
+                drawDots(
+                    dots = dots,
+                    centerY = (size.height - CellContentHeight.toPx()) / 2 + DotCenterY.toPx(),
+                    episodeColor = episodeColor,
+                    releaseColor = releaseColor,
+                    watchedColor = watchedColor,
+                )
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -418,25 +441,38 @@ private val CellContentHeight = NumberSize + 4.dp + DotSize
 /** Dot centre measured from the top of the cell content. */
 private val DotCenterY = NumberSize + 4.dp + DotSize / 2
 
-private fun DrawScope.drawDots(dots: List<CalendarDot>, centerY: Float) {
+private fun DrawScope.drawDots(
+    dots: List<CalendarDot>,
+    centerY: Float,
+    episodeColor: Color,
+    releaseColor: Color,
+    watchedColor: Color,
+) {
     if (dots.isEmpty()) return
     val size = DotSize.toPx()
     val gap = DotGap.toPx()
     val total = dots.size * size + (dots.size - 1) * gap
     var x = (this.size.width - total) / 2 + size / 2
     dots.forEach { dot ->
-        drawDot(dot, Offset(x, centerY), size / 2)
+        drawDot(dot, Offset(x, centerY), size / 2, episodeColor, releaseColor, watchedColor)
         x += size + gap
     }
 }
 
-internal fun DrawScope.drawDot(dot: CalendarDot, center: Offset, radius: Float) {
+internal fun DrawScope.drawDot(
+    dot: CalendarDot,
+    center: Offset,
+    radius: Float,
+    episodeColor: Color,
+    releaseColor: Color,
+    watchedColor: Color,
+) {
     when (dot) {
-        CalendarDot.EPISODE -> drawCircle(CalendarColors.EpisodeDot, radius, center)
-        CalendarDot.RELEASE -> drawCircle(CalendarColors.Release, radius, center)
+        CalendarDot.EPISODE -> drawCircle(episodeColor, radius, center)
+        CalendarDot.RELEASE -> drawCircle(releaseColor, radius, center)
         CalendarDot.WATCHED -> {
             val stroke = 1.dp.toPx()
-            drawCircle(CalendarColors.WatchedDot, radius - stroke / 2, center, style = Stroke(stroke))
+            drawCircle(watchedColor, radius - stroke / 2, center, style = Stroke(stroke))
         }
     }
 }
@@ -444,10 +480,13 @@ internal fun DrawScope.drawDot(dot: CalendarDot, center: Offset, radius: Float) 
 @Composable
 internal fun Legend() {
     val entries = listOf(CalendarDot.EPISODE, CalendarDot.WATCHED, CalendarDot.RELEASE)
+    val episodeColor = CalendarColors.EpisodeDot
+    val releaseColor = CalendarColors.Release
+    val watchedColor = CalendarColors.WatchedDot
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
         entries.forEach { dot ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).drawBehind { drawDot(dot, center, size.minDimension / 2) })
+                Box(Modifier.size(8.dp).drawBehind { drawDot(dot, center, size.minDimension / 2, episodeColor, releaseColor, watchedColor) })
                 Spacer(Modifier.width(6.dp))
                 Text(
                     localizedStringResource(

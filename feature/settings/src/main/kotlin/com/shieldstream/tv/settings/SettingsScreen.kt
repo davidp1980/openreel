@@ -22,6 +22,7 @@ import com.shieldstream.tv.domain.SourceProvider
 import com.shieldstream.tv.domain.IthilLibraryState
 import com.shieldstream.tv.ui.component.restartApp
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.AudioCodec
 import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.DeviceCapabilities
@@ -106,15 +107,13 @@ import com.shieldstream.tv.ui.component.onBackKey
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.DisplayFont
+import com.shieldstream.tv.ui.theme.LeopardTiles
+import com.shieldstream.tv.ui.theme.isAliTheme
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 
-private val Background = Brush.verticalGradient(listOf(AppColors.BackgroundRaised, Color.Black))
-private val CardColor = AppColors.Surface
-private val CardFocused = AppColors.SurfaceFocused
 private val CardShape = AppShapes.Control
 private val Muted = Color.White.copy(alpha = 0.6f)
-private val Green = AppColors.Success
-private val Amber = AppColors.Warning
-private val Red = AppColors.Error
 
 @Composable
 fun SettingsScreen(
@@ -141,7 +140,7 @@ fun SettingsScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Background)
+            .themedScreenBackground(raised = true)
             .onBackKey(enabled = ready?.editor == null) { onBack() },
     ) {
         when (val s = state) {
@@ -488,6 +487,7 @@ private fun SettingsList(
                 }
             }
             item { SectionTitle(localizedStringResource(StringsR.string.settings_home)) }
+            item { ThemeCard() }
             item { HomeRowLimitCard() }
             item { LightweightModeCard() }
             item { SoftBackdropsCard() }
@@ -666,14 +666,21 @@ private fun FocusCard(
     content: @Composable (focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val ali = isAliTheme()
     Box(
         modifier
             .fillMaxWidth()
-            .background(if (focused) CardFocused else CardColor, CardShape)
-            .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else Color.White.copy(alpha = 0.08f),
-                shape = CardShape,
+            .background(if (focused) AppColors.SurfaceFocused else AppColors.Surface, CardShape)
+            .then(
+                if (focused && ali) {
+                    Modifier.leopardFocusBorder(true, CardShape, defaultWidth = 2.dp, aliWidth = 2.5.dp)
+                } else {
+                    Modifier.border(
+                        width = if (focused) 2.dp else 1.dp,
+                        color = if (focused) AppColors.Accent else AppColors.ControlIdle,
+                        shape = CardShape,
+                    )
+                },
             )
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick ?: {})
@@ -831,10 +838,10 @@ private fun ServiceLogo(service: ApiService) {
 @Composable
 private fun StatusPill(status: ServiceStatus) {
     val (color, text) = when (status) {
-        ServiceStatus.Missing -> Amber to localizedStringResource(StringsR.string.settings_not_set_up)
+        ServiceStatus.Missing -> AppColors.Warning to localizedStringResource(StringsR.string.settings_not_set_up)
         ServiceStatus.Checking -> Muted to localizedStringResource(StringsR.string.settings_checking)
-        is ServiceStatus.Ok -> Green to (status.detail ?: localizedStringResource(StringsR.string.settings_connected))
-        is ServiceStatus.Bad -> Red to status.message
+        is ServiceStatus.Ok -> AppColors.Success to (status.detail ?: localizedStringResource(StringsR.string.settings_connected))
+        is ServiceStatus.Bad -> AppColors.Error to status.message
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -957,6 +964,70 @@ internal fun DebridSelectorCard(active: DebridService, onChange: (DebridService)
                                 ),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeCard(viewModel: SettingsViewModel = hiltViewModel()) {
+    val theme by viewModel.appTheme.collectAsStateWithLifecycle()
+    FocusCard(
+        onClick = {
+            viewModel.setAppTheme(if (theme == AppTheme.ALI) AppTheme.DEFAULT else AppTheme.ALI)
+        },
+        modifier = Modifier.onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.DirectionLeft -> { viewModel.setAppTheme(AppTheme.DEFAULT); true }
+                Key.DirectionRight -> { viewModel.setAppTheme(AppTheme.ALI); true }
+                else -> false
+            }
+        },
+    ) { _ ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    localizedStringResource(StringsR.string.settings_theme),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                )
+                Text(
+                    localizedStringResource(StringsR.string.settings_theme_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                )
+            }
+            Spacer(Modifier.width(24.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .background(AppColors.ControlIdle, AppShapes.Pill)
+                    .padding(4.dp),
+            ) {
+                SegmentOption(
+                    localizedStringResource(StringsR.string.settings_theme_default),
+                    selected = theme == AppTheme.DEFAULT,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .background(if (theme == AppTheme.ALI) AppColors.Accent else Color.Transparent, AppShapes.Pill)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(14.dp)
+                            .background(LeopardTiles.accentBrush, CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        localizedStringResource(StringsR.string.settings_theme_ali),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (theme == AppTheme.ALI) AppColors.OnAccent else Color.White.copy(alpha = 0.7f),
+                    )
                 }
             }
         }
@@ -1486,7 +1557,7 @@ private fun LanguageCard(current: AppLanguage, profileOverride: AppLanguage?, on
                         else -> localizedStringResource(StringsR.string.settings_menus_titles_and_synopses_and_preferred_audio)
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (changing) Amber else Muted,
+                    color = if (changing) AppColors.Warning else Muted,
                 )
             }
             Spacer(Modifier.width(24.dp))
@@ -1902,9 +1973,9 @@ private fun SegmentOption(text: String, selected: Boolean) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-        color = if (selected) Color.Black else Color.White.copy(alpha = 0.7f),
+        color = if (selected) AppColors.OnAccent else Color.White.copy(alpha = 0.7f),
         modifier = Modifier
-            .background(if (selected) Color.White else Color.Transparent, AppShapes.Pill)
+            .background(if (selected) AppColors.Accent else Color.Transparent, AppShapes.Pill)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
@@ -2147,7 +2218,7 @@ private fun KeyEditorDialog(
                 style = MaterialTheme.typography.bodyMedium,
                 color = when {
                     editor.busy -> Muted
-                    editor.error != null -> Red
+                    editor.error != null -> AppColors.Error
                     else -> Muted
                 },
             )

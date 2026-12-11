@@ -53,6 +53,7 @@ import com.shieldstream.tv.strings.localizedResources
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.theme.CalendarColors
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -224,7 +225,7 @@ fun CalendarScreen(
     Row(
         Modifier
             .fillMaxSize()
-            .background(CalendarColors.Canvas)
+            .themedScreenBackground()
             .onPreviewKeyEvent { event -> handleKey(event, focus, navigate) }
             .focusProperties {
                 // Entering from the top navigation bar lands on the remembered poster or the selected day.

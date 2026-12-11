@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.Profile
 import com.shieldstream.tv.model.ProfileManagement
 import com.shieldstream.tv.ui.R
@@ -54,8 +55,9 @@ import com.shieldstream.tv.ui.component.onBackKey
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.restartApp
 import com.shieldstream.tv.ui.component.tvClickable
+import com.shieldstream.tv.ui.theme.LeopardTiles
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 
-internal val ProfileBackground = Brush.verticalGradient(listOf(AppColors.BackgroundRaised, Color.Black))
 internal val ProfileMuted = Color.White.copy(alpha = 0.55f)
 
 @Composable
@@ -67,7 +69,7 @@ fun ProfilePickerScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val ready = state as? ProfilesUiState.Ready ?: run {
-        Box(Modifier.fillMaxSize().background(AppColors.Background))
+        Box(Modifier.fillMaxSize().themedScreenBackground())
         return
     }
     var manage by remember { mutableStateOf(false) }
@@ -104,7 +106,7 @@ fun ProfilePickerScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(ProfileBackground)
+            .themedScreenBackground(raised = true)
             .onBackKey(enabled = manage) { manage = false },
     ) {
         Row(
@@ -232,7 +234,17 @@ private fun ProfileTile(profile: Profile, manage: Boolean, onClick: () -> Unit, 
                     scaleX = scale
                     scaleY = scale
                 }
-                .border(4.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(TileSize * 0.16f))
+                .then(
+                    when {
+                        focused && profile.theme == AppTheme.ALI ->
+                            Modifier.border(4.dp, LeopardTiles.accentBrush, RoundedCornerShape(TileSize * 0.16f))
+                        focused ->
+                            Modifier.border(4.dp, AppColors.Accent, RoundedCornerShape(TileSize * 0.16f))
+                        profile.theme == AppTheme.ALI ->
+                            Modifier.border(2.dp, LeopardTiles.accentBrush, RoundedCornerShape(TileSize * 0.16f))
+                        else -> Modifier
+                    },
+                )
                 .padding(6.dp),
         ) {
             ProfileAvatar(initial = profile.initial, avatar = profile.avatar, size = TileSize)
@@ -257,8 +269,16 @@ private fun ProfileTile(profile: Profile, manage: Boolean, onClick: () -> Unit, 
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        if (profile.traktUser != null || profile.kids || profile.locked) {
+        if (profile.traktUser != null || profile.kids || profile.locked || profile.theme == AppTheme.ALI) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (profile.theme == AppTheme.ALI) {
+                    Text(
+                        localizedStringResource(StringsR.string.settings_theme_ali),
+                        color = Color(0xFFFF85C2).copy(alpha = if (focused) 1f else 0.85f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 if (profile.traktUser != null) {
                     // Green reads as "linked/OK" here; Trakt's brand red looked like a warning.
                     Text("Trakt ✓", color = AppColors.Success.copy(alpha = if (focused) 1f else 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -291,7 +311,7 @@ private fun AddTile(onClick: () -> Unit) {
                     scaleX = scale
                     scaleY = scale
                 }
-                .border(4.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(TileSize * 0.16f))
+                .border(4.dp, if (focused) AppColors.Accent else Color.Transparent, RoundedCornerShape(TileSize * 0.16f))
                 .padding(6.dp),
         ) {
             Box(

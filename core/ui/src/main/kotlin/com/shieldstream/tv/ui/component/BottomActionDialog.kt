@@ -39,7 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 import java.util.Locale
 
 @Composable
@@ -56,7 +58,7 @@ fun BottomActionDialog(
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = scrimAlpha))
+            .background(AppColors.Background.copy(alpha = scrimAlpha))
             .then(if (consumeOpeningKeyRelease) Modifier.consumeInitialConfirmationKeyUp() else Modifier)
             .onBackKey(enabled = true, onBack = onDismiss),
         contentAlignment = Alignment.BottomCenter,
@@ -139,8 +141,8 @@ fun ActionDockCard(
             .height(84.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(AppShapes.Control)
-            .background(if (focused) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.07f))
-            .border(1.5.dp, if (focused) Color.White else Color.Transparent, AppShapes.Control)
+            .background(if (focused) AppColors.SurfaceFocused else AppColors.Surface)
+            .leopardFocusBorder(focused, AppShapes.Control, defaultWidth = 1.5.dp, aliWidth = 2.5.dp)
             .tvClickable(onClick = onClick)
             .padding(8.dp),
     ) {

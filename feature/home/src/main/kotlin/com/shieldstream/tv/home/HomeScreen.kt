@@ -3,6 +3,7 @@ package com.shieldstream.tv.home
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
 import com.shieldstream.tv.ui.theme.AppSpacing
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.model.Lang
@@ -127,7 +128,6 @@ import kotlin.math.abs
 
 /** Start inset for browse content. Home overrides it so content clears the navigation rail. */
 internal val LocalContentStart = staticCompositionLocalOf { AppSpacing.ScreenEdge }
-private val RowBackground = AppColors.Background
 private val RowHeaderHeight = 140.dp
 private val RowPivotLeading = 42.dp
 private val BillboardPeekHeight = 84.dp
@@ -162,7 +162,7 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     when (val s = state) {
-        HomeUiState.Loading -> Column(Modifier.fillMaxSize().background(BillboardBackground)) {
+        HomeUiState.Loading -> Column(Modifier.fillMaxSize().themedScreenBackground(raised = true)) {
             LaunchedEffect(Unit) {
                 onTopNavVisibleChange(true)
                 if (preferNavFocus) {
@@ -172,7 +172,7 @@ fun HomeScreen(
             }
             BillboardSkeleton()
         }
-        is HomeUiState.Error -> Column(Modifier.fillMaxSize().background(BillboardBackground)) {
+        is HomeUiState.Error -> Column(Modifier.fillMaxSize().themedScreenBackground(raised = true)) {
             LaunchedEffect(Unit) {
                 onTopNavVisibleChange(true)
                 onInteractive()
@@ -589,7 +589,7 @@ private fun CatalogFeed(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(RowBackground)
+                .themedScreenBackground()
                 .focusProperties {
                     onEnter = {
                         if (continueMenu == null && myListMenu == null && upNextMenu == null) {
@@ -1060,7 +1060,6 @@ private val HeroScrims = listOf(
     BackdropScrim(horizontal = true, stops = listOf(0f to 1f, 0.28f to 1f, 0.52f to 0.72f, 0.72f to 0f)),
     BackdropScrim(horizontal = false, stops = listOf(0.40f to 0f, 0.72f to 0.25f, 1f to 1f)),
 )
-private val HeroScrimBrushes = HeroScrims.map { it.brush() }
 
 @Composable
 private fun HeroBackdrop(item: CatalogItem, modifier: Modifier = Modifier) {
@@ -1073,6 +1072,8 @@ private fun HeroBackdrop(item: CatalogItem, modifier: Modifier = Modifier) {
         SoftBackdropImage(url = url, modifier = modifier.fillMaxSize(), scrims = HeroScrims)
         return
     }
+    val scrimColor = AppColors.Background
+    val brushes = remember(scrimColor) { HeroScrims.map { it.copy(color = scrimColor).brush() } }
     Box(modifier.fillMaxSize()) {
         AsyncImage(
             // The soft path decodes at 320 px, so resolution only matters for sharp backdrops.
@@ -1081,7 +1082,7 @@ private fun HeroBackdrop(item: CatalogItem, modifier: Modifier = Modifier) {
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        HeroScrimBrushes.forEach { brush -> Box(Modifier.fillMaxSize().background(brush)) }
+        brushes.forEach { brush -> Box(Modifier.fillMaxSize().background(brush)) }
     }
 }
 
@@ -1122,9 +1123,6 @@ private fun HeroInfo(item: CatalogItem) {
     }
 }
 
-private val BillboardBackground = Brush.verticalGradient(listOf(AppColors.BackgroundRaised, Color.Black))
-private val SkeletonColor = AppColors.Placeholder
-
 @Composable
 private fun delayedSkeletonAlpha(): Float {
     var visible by remember { mutableStateOf(false) }
@@ -1152,6 +1150,7 @@ private fun skeletonPulse(): Float {
 @Composable
 private fun ColumnScope.BillboardSkeleton() {
     val alpha = delayedSkeletonAlpha() * skeletonPulse()
+    val skeletonColor = AppColors.Placeholder
     Box(
         Modifier
             .weight(1f)
@@ -1160,11 +1159,11 @@ private fun ColumnScope.BillboardSkeleton() {
             .background(Brush.verticalGradient(listOf(AppColors.BackgroundRaised, AppColors.Background))),
     ) {
         Column(Modifier.align(Alignment.BottomStart).padding(start = LocalContentStart.current, bottom = 40.dp)) {
-            Box(Modifier.width(320.dp).height(42.dp).background(SkeletonColor, AppShapes.Badge))
+            Box(Modifier.width(320.dp).height(42.dp).background(skeletonColor, AppShapes.Badge))
             Spacer(Modifier.height(14.dp))
-            Box(Modifier.width(340.dp).height(16.dp).background(SkeletonColor, AppShapes.Badge))
+            Box(Modifier.width(340.dp).height(16.dp).background(skeletonColor, AppShapes.Badge))
             Spacer(Modifier.height(18.dp))
-            Box(Modifier.width(126.dp).height(36.dp).background(SkeletonColor, AppShapes.Pill))
+            Box(Modifier.width(126.dp).height(36.dp).background(skeletonColor, AppShapes.Pill))
         }
     }
 }
@@ -1173,10 +1172,11 @@ private fun ColumnScope.BillboardSkeleton() {
 internal fun HomeSkeleton() {
     val contentStart = LocalContentStart.current
     val alpha = delayedSkeletonAlpha() * skeletonPulse()
+    val skeletonColor = AppColors.Placeholder
     Column(
         Modifier
             .fillMaxSize()
-            .background(AppColors.Background)
+            .themedScreenBackground()
             .graphicsLayer { this.alpha = alpha }
             .padding(start = contentStart, top = 140.dp),
     ) {
@@ -1185,7 +1185,7 @@ internal fun HomeSkeleton() {
                 Modifier
                     .width(180.dp)
                     .height(18.dp)
-                    .background(SkeletonColor, AppShapes.Badge),
+                    .background(skeletonColor, AppShapes.Badge),
             )
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1194,7 +1194,7 @@ internal fun HomeSkeleton() {
                         Modifier
                             .width(PosterWidth)
                             .aspectRatio(2f / 3f)
-                            .background(SkeletonColor, AppShapes.Control),
+                            .background(skeletonColor, AppShapes.Control),
                     )
                 }
             }
@@ -1211,7 +1211,7 @@ internal fun HomeError(message: String, onRetry: () -> Unit, modifier: Modifier 
         runCatching { retryRequester.requestFocus() }
     }
     Column(
-        modifier.background(AppColors.Background),
+        modifier.themedScreenBackground(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -1,5 +1,6 @@
 package com.shieldstream.tv.ui.component
 
+import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -22,10 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.shieldstream.tv.ui.theme.LocalLightweightUi
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 
 @Composable
 fun TvButton(
@@ -38,17 +39,22 @@ fun TvButton(
     var focused by remember { mutableStateOf(false) }
     val duration = if (LocalLightweightUi.current) 0 else 150
     val background by animateColorAsState(
-        if (focused) Color.White else Color.White.copy(alpha = 0.12f),
+        if (focused) AppColors.Accent else AppColors.ControlIdle,
         tween(duration),
         label = "buttonBackground",
     )
-    val content by animateColorAsState(if (focused) Color.Black else Color.White, tween(duration), label = "buttonContent")
+    val content by animateColorAsState(
+        if (focused) AppColors.OnAccent else AppColors.TextPrimary,
+        tween(duration),
+        label = "buttonContent",
+    )
 
     Row(
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
             .clip(AppShapes.Control)
             .background(background)
+            .leopardFocusBorder(focused, AppShapes.Control, defaultWidth = 0.dp, aliWidth = 2.5.dp)
             .tvClickable(enabled = enabled, onClick = onClick)
             .height(44.dp)
             .padding(horizontal = 18.dp),

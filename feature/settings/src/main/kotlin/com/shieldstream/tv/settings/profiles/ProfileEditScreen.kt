@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,6 +59,7 @@ import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.domain.AgeRatings
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.ProfileAvatars
 import com.shieldstream.tv.model.SubtitlePreference
@@ -65,6 +67,10 @@ import com.shieldstream.tv.ui.component.ProfileAvatar
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.restartApp
 import com.shieldstream.tv.ui.component.tvClickable
+import com.shieldstream.tv.ui.theme.LeopardTiles
+import com.shieldstream.tv.ui.theme.OpenReelTheme
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 
 @Composable
 fun ProfileEditScreen(
@@ -94,7 +100,8 @@ fun ProfileEditScreen(
     var firstPin by remember { mutableStateOf<String?>(null) }
     var pinError by remember { mutableStateOf<String?>(null) }
 
-    Box(Modifier.fillMaxSize().background(ProfileBackground)) {
+    OpenReelTheme(theme = profile.theme) {
+    Box(Modifier.fillMaxSize().themedScreenBackground(raised = true)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -120,7 +127,7 @@ fun ProfileEditScreen(
                     Spacer(Modifier.height(20.dp))
                     Text(localizedStringResource(StringsR.string.settings_color), color = ProfileMuted, fontSize = 16.sp)
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         ProfileAvatars.colors.indices.forEach { index ->
                             ColorChoice(
                                 initial = profile.initial,
@@ -129,6 +136,22 @@ fun ProfileEditScreen(
                                 onClick = { viewModel.setAvatar(index) },
                             )
                         }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(localizedStringResource(StringsR.string.settings_theme_for_this_profile), color = ProfileMuted, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OptionChip(
+                            text = localizedStringResource(StringsR.string.settings_theme_default),
+                            highlighted = profile.theme == AppTheme.DEFAULT,
+                            onClick = { viewModel.setTheme(AppTheme.DEFAULT) },
+                        )
+                        OptionChip(
+                            text = localizedStringResource(StringsR.string.settings_theme_ali),
+                            highlighted = profile.theme == AppTheme.ALI,
+                            onClick = { viewModel.setTheme(AppTheme.ALI) },
+                            leadingSwatch = true,
+                        )
                     }
                     Spacer(Modifier.height(20.dp))
                     TraktCard(
@@ -324,6 +347,7 @@ fun ProfileEditScreen(
             },
         )
     }
+    }
 }
 
 @Composable
@@ -411,7 +435,7 @@ private fun ColorChoice(initial: String, avatar: Int, selected: Boolean, onClick
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
     ) {
-        ProfileAvatar(initial = initial, avatar = avatar, size = 38.dp)
+        ProfileAvatar(initial = initial, avatar = avatar, size = 34.dp)
     }
 }
 
@@ -441,7 +465,7 @@ private fun TraktCard(
             .background(if (focused) AppColors.SurfaceFocused else AppColors.Surface, AppShapes.Control)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else Color.White.copy(alpha = 0.08f),
+                color = if (focused) AppColors.Accent else AppColors.ControlIdle,
                 shape = AppShapes.Control,
             )
             .onFocusChanged {
@@ -496,7 +520,7 @@ private fun StremioImportCard(
             .background(if (focused) AppColors.SurfaceFocused else AppColors.Surface, AppShapes.Control)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else Color.White.copy(alpha = 0.08f),
+                color = if (focused) AppColors.Accent else AppColors.ControlIdle,
                 shape = AppShapes.Control,
             )
             .onFocusChanged { focused = it.isFocused }
@@ -528,27 +552,42 @@ private fun OptionChip(
     onClick: () -> Unit,
     onFocusLost: () -> Unit = {},
     modifier: Modifier = Modifier,
+    leadingSwatch: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
-    Text(
-        text,
-        color = if (focused) Color.Black else Color.White,
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .background(
                 when {
-                    focused -> Color.White
-                    highlighted -> Color.White.copy(alpha = 0.2f)
-                    else -> Color.White.copy(alpha = 0.08f)
+                    focused -> AppColors.Accent
+                    highlighted -> AppColors.ControlSelected
+                    else -> AppColors.ControlIdle
                 },
                 AppShapes.Pill,
             )
+            .leopardFocusBorder(focused, AppShapes.Pill, defaultWidth = 0.dp, aliWidth = 2.dp)
             .onFocusChanged {
                 focused = it.isFocused
                 if (!it.isFocused) onFocusLost()
             }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
-    )
+    ) {
+        if (leadingSwatch) {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .background(LeopardTiles.accentBrush, CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text,
+            color = if (focused) AppColors.OnAccent else AppColors.TextPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }

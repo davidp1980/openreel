@@ -19,6 +19,7 @@ data class Profile(
     val audioEnhancement: AudioEnhancementMode = AudioEnhancementMode.OFF,
     /** Highest TMDB minimum age a Kids profile may play; null is no limit. Ignored for other profiles. */
     val maxAge: Int? = null,
+    val theme: AppTheme = AppTheme.DEFAULT,
 ) {
     /** The age limit in force: only Kids profiles apply [maxAge]. */
     val ageLimit: Int? get() = maxAge.takeIf { kids }
@@ -64,7 +65,13 @@ object ProfileAvatars {
         0xFF4A7462 to 0xFF193C32, // pino
         0xFF7A8D9B to 0xFF364652, // lluvia
         0xFF4C6076 to 0xFF1D2836, // medianoche
+        0xFFFF5CA8 to 0xFF7A1448, // rosa chicle
+        0xFFFF4DA6 to 0xFF4A072B, // leopardo rosa
     )
 
+    const val LEOPARD_INDEX = 11
+
     fun safe(index: Int): Int = index.mod(colors.size)
+
+    fun isLeopard(index: Int): Boolean = safe(index) == LEOPARD_INDEX
 }

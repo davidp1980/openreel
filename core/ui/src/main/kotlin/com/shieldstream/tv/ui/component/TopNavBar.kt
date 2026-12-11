@@ -2,6 +2,7 @@ package com.shieldstream.tv.ui.component
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,9 @@ import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.LeopardTiles
+import com.shieldstream.tv.ui.theme.isAliTheme
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 
 /** Height occupied by the top navigation bar. */
 val TopNavHeight: Dp = 64.dp
@@ -105,13 +109,30 @@ fun TopNavBar(
 ) {
     val centerTabs = remember(tabs) { tabs.filterNot { it == NavTab.SEARCH } }
     val showSearch = NavTab.SEARCH in tabs
+    val ali = isAliTheme()
+    val solidColor = AppColors.Background
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(TopNavHeight)
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .background(if (solidBackground) AppColors.Background else Color.Transparent)
+            .then(
+                when {
+                    solidBackground && ali -> Modifier
+                        .background(LeopardTiles.backgroundBrush)
+                        .drawBehind {
+                            val stripHeight = 3.dp.toPx()
+                            drawRect(
+                                brush = LeopardTiles.accentBrush,
+                                topLeft = Offset(0f, size.height - stripHeight),
+                                size = Size(size.width, stripHeight),
+                            )
+                        }
+                    solidBackground -> Modifier.background(solidColor)
+                    else -> Modifier
+                },
+            )
             .padding(horizontal = 48.dp, vertical = 10.dp)
             .onFocusChanged { onFocusChange(it.hasFocus) }
             .focusProperties {
@@ -145,7 +166,8 @@ fun TopNavBar(
                     Modifier
                 } else {
                     Modifier
-                        .background(Color.Black.copy(alpha = 0.42f), AppShapes.Pill)
+                        .background(AppColors.PillScrim, AppShapes.Pill)
+                        .then(if (ali) Modifier.border(1.5.dp, LeopardTiles.accentBrush, AppShapes.Pill) else Modifier)
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 },
             ) {
@@ -210,9 +232,10 @@ private fun TopNavProfileButton(
         modifier = Modifier
             .size(38.dp)
             .background(
-                if (focused) Color.White else Color.Transparent,
+                if (focused) AppColors.Accent else Color.Transparent,
                 CircleShape,
             )
+            .leopardFocusBorder(focused, CircleShape, defaultWidth = 0.dp, aliWidth = 2.dp)
             .focusProperties {
                 canFocus = focusable
                 down = contentRequester
@@ -240,31 +263,45 @@ private fun TopNavTabPill(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val ali = isAliTheme()
+    val highlightColor = AppColors.Highlight
+    val accentColor = AppColors.Accent
+    val onAccentColor = AppColors.OnAccent
     val background = when {
-        focused -> Color.White
-        selected -> Color.White.copy(alpha = 0.12f)
+        focused -> accentColor
+        selected -> AppColors.ControlSelected
         else -> Color.Transparent
     }
     val tint = when {
-        focused -> Color.Black
-        selected -> Color.White
-        else -> Color.White.copy(alpha = 0.72f)
+        focused -> onAccentColor
+        selected -> AppColors.TextPrimary
+        else -> AppColors.TextPrimary.copy(alpha = 0.72f)
     }
     val showIndicator = selected && !focused
     Row(
         modifier = modifier
             .height(38.dp)
             .background(background, AppShapes.Pill)
+            .leopardFocusBorder(focused, AppShapes.Pill, defaultWidth = 0.dp, aliWidth = 2.dp)
             .drawBehind {
                 if (showIndicator) {
                     val width = IndicatorWidth.toPx()
                     val height = IndicatorHeight.toPx()
-                    drawRoundRect(
-                        color = AppColors.Highlight,
-                        topLeft = Offset((size.width - width) / 2f, size.height - height - 2.dp.toPx()),
-                        size = Size(width, height),
-                        cornerRadius = CornerRadius(height / 2f),
-                    )
+                    if (ali) {
+                        drawRoundRect(
+                            brush = LeopardTiles.accentBrush,
+                            topLeft = Offset((size.width - width) / 2f, size.height - height - 2.dp.toPx()),
+                            size = Size(width, height),
+                            cornerRadius = CornerRadius(height / 2f),
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = highlightColor,
+                            topLeft = Offset((size.width - width) / 2f, size.height - height - 2.dp.toPx()),
+                            size = Size(width, height),
+                            cornerRadius = CornerRadius(height / 2f),
+                        )
+                    }
                 }
             }
             .focusProperties {
@@ -296,12 +333,12 @@ private fun TopNavTabPill(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                color = if (focused) Color.White else Color.Black,
+                color = if (focused) accentColor else AppColors.Background,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
-                    .background(if (focused) Color.Black else AppColors.Highlight, AppShapes.Pill)
+                    .background(if (focused) onAccentColor else highlightColor, AppShapes.Pill)
                     .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
@@ -322,21 +359,22 @@ private fun TopNavIconButton(
 ) {
     var focused by remember { mutableStateOf(false) }
     val background = when {
-        focused -> Color.White
-        selected -> Color.White.copy(alpha = 0.16f)
-        solidBackground -> Color.White.copy(alpha = 0.08f)
-        else -> Color.Black.copy(alpha = 0.42f)
+        focused -> AppColors.Accent
+        selected -> AppColors.ControlSelected
+        solidBackground -> AppColors.ControlIdle
+        else -> AppColors.PillScrim
     }
     val tint = when {
-        focused -> Color.Black
-        selected -> Color.White
-        else -> Color.White.copy(alpha = 0.8f)
+        focused -> AppColors.OnAccent
+        selected -> AppColors.TextPrimary
+        else -> AppColors.TextPrimary.copy(alpha = 0.8f)
     }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(38.dp)
             .background(background, CircleShape)
+            .leopardFocusBorder(focused, CircleShape, defaultWidth = 0.dp, aliWidth = 2.dp)
             .focusProperties {
                 canFocus = focusable
                 if (onDown == null) down = contentRequester

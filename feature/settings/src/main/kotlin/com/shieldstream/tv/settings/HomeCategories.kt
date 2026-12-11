@@ -44,10 +44,7 @@ import com.shieldstream.tv.strings.localizedTitle
 import com.shieldstream.tv.ui.component.tvClickable
 import kotlinx.coroutines.delay
 
-private val Panel = AppColors.Surface
-private val PanelFocused = AppColors.SurfaceFocused
 private val Dim = Color.White.copy(alpha = 0.6f)
-private val Selected = AppColors.Accent
 
 @Composable
 internal fun HomeCategoriesDialog(
@@ -67,7 +64,7 @@ internal fun HomeCategoriesDialog(
         Column(
             Modifier
                 .width(900.dp)
-                .background(Panel, AppShapes.Panel)
+                .background(AppColors.Surface, AppShapes.Panel)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), AppShapes.Panel)
                 .padding(28.dp),
         ) {
@@ -111,10 +108,10 @@ private fun CategoryToggle(category: Category, shown: Boolean, onClick: () -> Un
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .background(if (focused) PanelFocused else Color.White.copy(alpha = 0.04f), AppShapes.Control)
+            .background(if (focused) AppColors.SurfaceFocused else Color.White.copy(alpha = 0.04f), AppShapes.Control)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else Color.White.copy(alpha = 0.06f),
+                color = if (focused) AppColors.Accent else Color.White.copy(alpha = 0.06f),
                 shape = AppShapes.Control,
             )
             .onFocusChanged { focused = it.isFocused }
@@ -125,8 +122,8 @@ private fun CategoryToggle(category: Category, shown: Boolean, onClick: () -> Un
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(22.dp)
-                .background(if (shown) Selected else Color.Transparent, AppShapes.Badge)
-                .border(2.dp, if (shown) Selected else Color.White.copy(alpha = 0.4f), AppShapes.Badge),
+                .background(if (shown) AppColors.Accent else Color.Transparent, AppShapes.Badge)
+                .border(2.dp, if (shown) AppColors.Accent else Color.White.copy(alpha = 0.4f), AppShapes.Badge),
         ) {
             if (shown) Text("✓", color = AppColors.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -146,11 +143,11 @@ private fun DialogButton(text: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Text(
         text,
-        color = if (focused) Color.Black else Color.White,
+        color = if (focused) AppColors.OnAccent else AppColors.TextPrimary,
         fontSize = 17.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .background(if (focused) Color.White else Color.White.copy(alpha = 0.12f), AppShapes.Control)
+            .background(if (focused) AppColors.Accent else AppColors.ControlIdle, AppShapes.Control)
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 12.dp),

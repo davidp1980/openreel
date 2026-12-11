@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.75] - 2026-12-11
+
+### Added
+
+- **Per-profile AliTheme (`AppTheme`, `LeopardPattern`, `Tokens`, `Theme`, `SoftBackdrop`, `ProfileEditScreen`, `SettingsScreen`):**
+  - Add a per-profile **AliTheme** with a TV-comfortable deep pink palette and prominent seamless pink leopard print across screen backgrounds, baked backdrop scrims, focus rings, navigation bar trim, buttons, and a new pink leopard profile avatar.
+  - Add theme selection in **Edit Profile** (with instant live preview) and in **Settings → Home → Theme**, switching themes reactively per profile without restarting the app while keeping the video player canvas pure black.
+
 ## [1.0.74] - 2026-12-08
 
 ### Added

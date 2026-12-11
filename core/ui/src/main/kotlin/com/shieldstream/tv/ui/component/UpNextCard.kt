@@ -2,6 +2,7 @@ package com.shieldstream.tv.ui.component
 
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -73,7 +74,7 @@ fun UpNextCard(
             }
             .clip(UpNextCardShape)
             .background(AppColors.Placeholder)
-            .then(if (focused) Modifier.border(2.dp, Color.White.copy(alpha = 0.88f), UpNextCardShape) else Modifier),
+            .leopardFocusBorder(focused, UpNextCardShape, defaultWidth = 2.dp, aliWidth = 3.dp),
     ) {
         val imageUrl = upNextImageUrl(item, episode)
         if (imageUrl != null) {
@@ -100,8 +101,8 @@ fun UpNextCard(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.30f to Color.Black.copy(alpha = 0.72f),
-                        1f to Color.Black.copy(alpha = 0.96f),
+                        0.30f to AppColors.Background.copy(alpha = 0.72f),
+                        1f to AppColors.Background.copy(alpha = 0.96f),
                     ),
                 ),
         )

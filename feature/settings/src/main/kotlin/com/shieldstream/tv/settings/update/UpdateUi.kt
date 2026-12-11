@@ -44,9 +44,7 @@ import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 
-private val Panel = AppColors.Surface
 private val Muted = Color.White.copy(alpha = 0.6f)
-private val Progress = AppColors.Accent
 
 @Composable
 fun UpdatePrompt(
@@ -71,7 +69,7 @@ fun UpdatePrompt(
         Column(
             Modifier
                 .width(620.dp)
-                .background(Panel, AppShapes.Panel)
+                .background(AppColors.Surface, AppShapes.Panel)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), AppShapes.Panel)
                 .padding(32.dp),
         ) {
@@ -135,7 +133,7 @@ fun IthilUpdatePrompt(viewModel: IthilUpdateViewModel = hiltViewModel()) {
         Column(
             Modifier
                 .width(620.dp)
-                .background(Panel, AppShapes.Panel)
+                .background(AppColors.Surface, AppShapes.Panel)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), AppShapes.Panel)
                 .padding(32.dp),
         ) {
@@ -202,7 +200,7 @@ private fun ProgressBar(progress: Float) {
             Modifier
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .height(8.dp)
-                .background(Progress, AppShapes.Pill),
+                .background(AppColors.Accent, AppShapes.Pill),
         )
     }
 }
@@ -233,7 +231,7 @@ fun UpdateCard(viewModel: UpdateViewModel = hiltViewModel()) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (focused) AppColors.SurfaceFocused else Panel, AppShapes.Control)
+            .background(if (focused) AppColors.SurfaceFocused else AppColors.Surface, AppShapes.Control)
             .border(
                 width = if (focused) 2.dp else 1.dp,
                 color = if (focused) Color.White else Color.White.copy(alpha = 0.08f),

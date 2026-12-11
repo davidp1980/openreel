@@ -6,6 +6,7 @@ import android.content.Context
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.model.Profile
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.SubtitleAppearance
@@ -143,6 +144,7 @@ class ProfileRepositoryImpl @Inject constructor(
         val dialogueBoost: Boolean? = null,
         val audioEnhancement: AudioEnhancementMode? = null,
         val maxAge: Int? = null,
+        val theme: AppTheme? = null,
     ) {
         fun toProfile(legacyFirst: Boolean, legacyOnly: Boolean, legacyHidden: Set<String>) = Profile(
             id, name, avatar, traktUser, pinHash, kids,
@@ -163,6 +165,7 @@ class ProfileRepositoryImpl @Inject constructor(
             matchContentFrameRate = matchContentFrameRate ?: true,
             audioEnhancement = audioEnhancement ?: if (dialogueBoost == true) AudioEnhancementMode.DIALOGUE else AudioEnhancementMode.OFF,
             maxAge = maxAge,
+            theme = theme ?: AppTheme.DEFAULT,
         )
 
         companion object {
@@ -189,6 +192,7 @@ class ProfileRepositoryImpl @Inject constructor(
                 dialogueBoost = p.audioEnhancement != AudioEnhancementMode.OFF,
                 audioEnhancement = p.audioEnhancement,
                 maxAge = p.maxAge,
+                theme = p.theme,
             )
         }
     }

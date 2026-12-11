@@ -69,6 +69,7 @@ import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 
 private val AddonMuted = Color.White.copy(alpha = 0.6f)
 
@@ -94,7 +95,7 @@ fun AddonsScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(AppColors.Background)
+            .themedScreenBackground(raised = true)
             .onBackKey(enabled = editor == null) {
                 if (actionsFor != null) actionsFor = null else onBack()
             },

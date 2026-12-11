@@ -75,8 +75,9 @@ import com.shieldstream.tv.ui.component.loopingItems
 import com.shieldstream.tv.ui.component.rememberLoopingRowState
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.DisplayFont
-import com.shieldstream.tv.ui.theme.LocalLightweightUi
 import com.shieldstream.tv.ui.theme.LocalHighResBackdrops
+import com.shieldstream.tv.ui.theme.LocalLightweightUi
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 import com.shieldstream.tv.model.BackdropUrls
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -249,11 +250,12 @@ private fun FeaturedSlide(featured: FeaturedItem, focused: Boolean, index: Int, 
 
 @Composable
 private fun MoreInfoAction(focused: Boolean) {
-    val content = if (focused) Color.Black else Color.White
+    val content = if (focused) AppColors.OnAccent else AppColors.TextPrimary
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .background(if (focused) Color.White else Color.White.copy(alpha = 0.16f), ActionShape)
+            .background(if (focused) AppColors.Accent else AppColors.ControlIdle, ActionShape)
+            .leopardFocusBorder(focused, ActionShape, defaultWidth = 0.dp, aliWidth = 2.5.dp)
             .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         Icon(AppIcons.List, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
@@ -315,6 +317,7 @@ private fun MetaLine(featured: FeaturedItem) {
     }
 }
 
+@Composable
 private fun certificationColor(cert: String): Color = when (cert.removeSuffix("+").toIntOrNull()) {
     null -> Color(0xFF2E9E4F)
     in 0..6 -> Color(0xFF2E9E4F)
@@ -337,6 +340,7 @@ private fun BadgeLabel(badge: FeaturedBadge) {
     }
 }
 
+@Composable
 private fun badgeIcon(badge: FeaturedBadge): Pair<ImageVector, Color> = when (badge) {
     FeaturedBadge.NEW -> AppIcons.Bolt to AppColors.Highlight
     FeaturedBadge.POPULAR -> AppIcons.Trending to Color.White
@@ -432,7 +436,8 @@ private fun CategoryChip(
                 scaleY = scale
             }
             .height(36.dp)
-            .background(if (focused) Color.White else Color.White.copy(alpha = 0.07f), shape)
+            .background(if (focused) AppColors.Accent else AppColors.ControlIdle, shape)
+            .leopardFocusBorder(focused, shape, defaultWidth = 0.dp, aliWidth = 2.dp)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
@@ -444,7 +449,7 @@ private fun CategoryChip(
             text = category.localizedTitle(),
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            color = if (focused) Color.Black else Color.White.copy(alpha = 0.9f),
+            color = if (focused) AppColors.OnAccent else AppColors.TextPrimary.copy(alpha = 0.9f),
             maxLines = 1,
         )
     }

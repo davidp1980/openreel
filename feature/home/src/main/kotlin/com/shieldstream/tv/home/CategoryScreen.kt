@@ -1,6 +1,6 @@
 package com.shieldstream.tv.home
 
-import com.shieldstream.tv.ui.theme.AppColors
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 import com.shieldstream.tv.strings.R as StringsR
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -44,7 +44,7 @@ fun CategoryScreen(
     LaunchedEffect(category, filter) { viewModel.load(category, filter) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(enabled = true, onBack = onBack)
-    Box(Modifier.fillMaxSize().background(AppColors.Background).onBackKey(enabled = true) { onBack() }) {
+    Box(Modifier.fillMaxSize().themedScreenBackground().onBackKey(enabled = true) { onBack() }) {
         when (val s = state) {
             HomeUiState.Loading -> HomeSkeleton()
             is HomeUiState.Error -> HomeError(s.message, onRetry = { viewModel.load(category, filter, force = true) })

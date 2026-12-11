@@ -7,6 +7,7 @@ import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.domain.TraktListImport
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.Profile
 import com.shieldstream.tv.model.ProfilePin
@@ -76,6 +77,8 @@ class ProfileEditViewModel @Inject constructor(
     fun setName(name: String) = edit { it.copy(profile = it.profile.copy(name = name.take(20)), confirmDelete = false) }
 
     fun setAvatar(index: Int) = edit { it.copy(profile = it.profile.copy(avatar = index), confirmDelete = false) }
+
+    fun setTheme(theme: AppTheme) = edit { it.copy(profile = it.profile.copy(theme = theme), confirmDelete = false) }
 
     fun setMaxAge(maxAge: Int?) = edit {
         it.copy(profile = it.profile.copy(maxAge = maxAge), confirmDelete = false)

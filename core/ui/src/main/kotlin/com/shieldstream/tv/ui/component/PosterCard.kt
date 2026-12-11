@@ -2,6 +2,7 @@ package com.shieldstream.tv.ui.component
 
 import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +51,6 @@ import com.shieldstream.tv.strings.localizedStringResource
 
 val PosterWidth: Dp = 120.dp
 private val CardShape = AppShapes.Control
-private val FocusBorderColor = Color.White.copy(alpha = 0.88f)
 private val PosterCaptionHeight = 44.dp
 private val ContinueCardWidth = 208.dp
 
@@ -91,7 +91,7 @@ fun PosterCard(
                 }
                 .clip(CardShape)
                 .background(AppColors.Placeholder)
-                .then(if (focused) Modifier.border(2.dp, FocusBorderColor, CardShape) else Modifier),
+                .leopardFocusBorder(focused, CardShape, defaultWidth = 2.dp, aliWidth = 3.dp),
         ) {
             val posterUrl = item.posterUrl
             if (posterUrl != null) {
@@ -214,7 +214,7 @@ fun ContinueCard(
             }
             .clip(CardShape)
             .background(AppColors.Placeholder)
-            .then(if (focused) Modifier.border(2.dp, FocusBorderColor, CardShape) else Modifier),
+            .leopardFocusBorder(focused, CardShape, defaultWidth = 2.dp, aliWidth = 3.dp),
     ) {
         val imageUrl = item.backdropUrl ?: item.posterUrl
         if (imageUrl != null) {
@@ -234,7 +234,7 @@ fun ContinueCard(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.88f),
+                        1f to AppColors.Background.copy(alpha = 0.90f),
                     ),
                 ),
         )

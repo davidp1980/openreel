@@ -204,4 +204,9 @@
     <string name="settings_priority_criterion_hdr">HDR</string>
     <string name="settings_priority_criterion_size">Tamaño</string>
     <string name="settings_priority_criterion_seeds">Seeds</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_for_this_profile">Tema para este perfil</string>
+    <string name="settings_theme_summary">Tema visual para el perfil activo.</string>
+    <string name="settings_theme_default">OpenReel</string>
+    <string name="settings_theme_ali">AliTheme</string>
 </resources>

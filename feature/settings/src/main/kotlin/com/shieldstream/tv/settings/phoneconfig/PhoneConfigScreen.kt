@@ -45,10 +45,9 @@ import com.shieldstream.tv.ui.R
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
 import com.shieldstream.tv.ui.theme.DisplayFont
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 
-private val PhoneBackground = Brush.verticalGradient(listOf(AppColors.BackgroundRaised, Color.Black))
 private val PhoneMuted = Color.White.copy(alpha = 0.62f)
-private val PhonePanel = AppColors.Surface
 
 @Composable
 fun PhoneConfigScreen(
@@ -74,7 +73,7 @@ fun PhoneConfigScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(PhoneBackground)
+            .themedScreenBackground(raised = true)
             .onBackKey(enabled = true) { onDone() },
     ) {
         Row(
@@ -179,7 +178,7 @@ fun PhoneConfigScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .width(328.dp)
-                        .background(PhonePanel, AppShapes.Panel)
+                        .background(AppColors.Surface, AppShapes.Panel)
                         .border(1.dp, Color.White.copy(alpha = 0.08f), AppShapes.Panel)
                         .padding(24.dp),
                 ) {

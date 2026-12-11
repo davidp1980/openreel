@@ -86,13 +86,9 @@ import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
 import com.shieldstream.tv.ui.component.tvClickable
 import com.shieldstream.tv.ui.theme.DisplayFont
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 
-private val Background = Brush.verticalGradient(listOf(AppColors.BackgroundRaised, Color.Black))
-private val Panel = AppColors.Surface
 private val Muted = Color.White.copy(alpha = 0.62f)
-private val Green = AppColors.Success
-private val Red = AppColors.Error
-private val Accent = AppColors.Accent
 
 @Composable
 fun SetupScreen(
@@ -107,7 +103,7 @@ fun SetupScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Background)
+            .themedScreenBackground(raised = true)
             .onBackKey(enabled = true) { if (!viewModel.back()) onExit() },
     ) {
         val s = state as? SetupUiState.Ready ?: return@Box
@@ -236,7 +232,7 @@ private fun SetupHeader(step: SetupStep) {
                         Modifier
                             .width(36.dp)
                             .height(5.dp)
-                            .background(if (i <= n) Accent else Color.White.copy(alpha = 0.18f), AppShapes.Pill),
+                            .background(if (i <= n) AppColors.Accent else Color.White.copy(alpha = 0.18f), AppShapes.Pill),
                     )
                 }
             }
@@ -297,7 +293,7 @@ private fun RowScope.WelcomeTile(number: String, title: String, subtitle: String
         modifier = Modifier
             .weight(1f)
             .height(84.dp)
-            .background(Panel, AppShapes.Control)
+            .background(AppColors.Surface, AppShapes.Control)
             .border(1.dp, Color.White.copy(alpha = 0.08f), AppShapes.Control)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
@@ -313,7 +309,7 @@ private fun RowScope.WelcomeTile(number: String, title: String, subtitle: String
 @Composable
 private fun StepNumber(
     text: String,
-    color: Color = Accent,
+    color: Color = AppColors.Accent,
     size: Dp = 30.dp,
     contentColor: Color = AppColors.OnAccent,
 ) {
@@ -456,13 +452,14 @@ private fun SetupChoice(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val green = AppColors.Success
     Column(
         modifier = modifier
             .height(76.dp)
-            .background(if (selected) Color.White.copy(alpha = 0.14f) else Panel, AppShapes.Control)
+            .background(if (selected) AppColors.ControlSelected else AppColors.Surface, AppShapes.Control)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else if (selected) Green else Color.White.copy(alpha = 0.1f),
+                color = if (focused) AppColors.Accent else if (selected) green else AppColors.ControlIdle,
                 shape = AppShapes.Control,
             )
             .onFocusChanged { focused = it.isFocused }
@@ -612,7 +609,7 @@ private fun StatusLine(state: SetupUiState.Ready, service: ApiService) {
     val error = state.error
     val (text, color) = when {
         state.checking -> localizedStringResource(SR.setup_checking_with, localizedStringResource(service.titleResource)) to Muted
-        error != null -> error to Red
+        error != null -> error to AppColors.Error
         else -> localizedStringResource(SR.setup_key_validation_explanation, localizedStringResource(service.titleResource)) to Muted
     }
     Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
@@ -620,15 +617,16 @@ private fun StatusLine(state: SetupUiState.Ready, service: ApiService) {
 
 @Composable
 private fun ConfiguredRow(service: ApiService, maskedKey: String?, detail: String?) {
+    val green = AppColors.Success
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Green.copy(alpha = 0.10f), AppShapes.Control)
-            .border(1.dp, Green.copy(alpha = 0.35f), AppShapes.Control)
+            .background(green.copy(alpha = 0.10f), AppShapes.Control)
+            .border(1.dp, green.copy(alpha = 0.35f), AppShapes.Control)
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp).background(Green, CircleShape)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp).background(green, CircleShape)) {
             Text("✓", color = Color.Black, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.width(14.dp))
@@ -734,7 +732,7 @@ private fun QrPanel(url: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(250.dp)
-            .background(Panel, AppShapes.Panel)
+            .background(AppColors.Surface, AppShapes.Panel)
             .border(1.dp, Color.White.copy(alpha = 0.08f), AppShapes.Panel)
             .padding(20.dp),
     ) {
@@ -845,7 +843,7 @@ private fun PreferenceSummaryRow(label: String, value: String) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Panel, AppShapes.Control)
+            .background(AppColors.Surface, AppShapes.Control)
             .padding(horizontal = 18.dp, vertical = 10.dp),
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.weight(1f))
@@ -864,7 +862,7 @@ private fun SummaryRow(label: String, ok: Boolean, required: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Panel, AppShapes.Control)
+            .background(AppColors.Surface, AppShapes.Control)
             .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
         Text(mark, color = color, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.width(24.dp))

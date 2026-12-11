@@ -116,10 +116,9 @@ import com.shieldstream.tv.ui.component.rememberCardFocusScale
 import com.shieldstream.tv.ui.component.rememberImdbRating
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.component.tvClickable
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 import kotlinx.coroutines.launch
 import java.util.Locale
-
-private val Green = AppColors.Success
 
 private val DetailsScrims = listOf(
     BackdropScrim(horizontal = true, stops = listOf(0f to 1f, 0.40f to 0.85f, 0.75f to 0f), color = Color.Black),
@@ -315,7 +314,7 @@ private fun DetailsContent(
     val scrollScope = rememberCoroutineScope()
     val interactive = !panelOpen && !actionsOpen && episodeMenu == null && !overviewOpen
 
-    Box(Modifier.fillMaxSize().onBackKey(enabled = true, onBack = handleBack)) {
+    Box(Modifier.fillMaxSize().themedScreenBackground().onBackKey(enabled = true, onBack = handleBack)) {
         // Scrims are baked into the bitmap. As two full-screen gradients over the image they cost
         // ~22 ms of GPU time per frame on the Nokia 8010 (median frame 48 ms vs 20 ms baked).
         (item.backdropUrl ?: item.posterUrl)?.let { url ->
@@ -1235,7 +1234,7 @@ private fun MetaRow(details: CatalogDetails, state: DetailsUiState.Content) {
             item.rating?.takeIf { it > 0f }?.let {
                 Text(
                     text = localizedStringResource(StringsR.string.details_rating, (it * 10).toInt()),
-                    color = Green,
+                    color = AppColors.Success,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 )
                 Spacer(Modifier.width(14.dp))
@@ -1541,7 +1540,7 @@ private fun EpisodeCard(
                         .background(Color.Black.copy(alpha = 0.75f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("✓", color = Green, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+                    Text("✓", color = AppColors.Success, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
                 }
             } else if (progress != null && progress.fraction > 0.01f) {
                 WatchBar(
@@ -1979,7 +1978,7 @@ private fun SourceRow(source: StreamSource, blocked: Boolean, onClick: () -> Uni
         }
         val sub = if (focused) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = if (blocked) 0.3f else 0.55f)
         Box(Modifier.width(26.dp)) {
-            if (source.isCached) Icon(AppIcons.Bolt, contentDescription = localizedStringResource(StringsR.string.details_in_your_real_debrid), tint = if (focused) CachedFocused else Green)
+            if (source.isCached) Icon(AppIcons.Bolt, contentDescription = localizedStringResource(StringsR.string.details_in_your_real_debrid), tint = if (focused) CachedFocused else AppColors.Success)
         }
         Column(Modifier.weight(1f)) {
             // Primary line: what the viewer chooses by (format, size, languages).

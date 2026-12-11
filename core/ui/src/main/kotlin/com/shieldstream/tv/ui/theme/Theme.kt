@@ -1,25 +1,17 @@
 package com.shieldstream.tv.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-
-private val DarkColors = darkColorScheme(
-    primary = AppColors.Accent,
-    onPrimary = AppColors.OnAccent,
-    secondary = Color(0xFFB0B3B8),
-    background = AppColors.Background,
-    onBackground = Color.White,
-    surface = AppColors.Surface,
-    onSurface = Color.White,
-)
+import com.shieldstream.tv.model.AppTheme
 
 // Six sizes and three weights. Inter ships only Regular, Medium and SemiBold; asking for Bold or
 // Black silently renders SemiBold, so use SemiBold explicitly. Material slots that differ only by
@@ -60,11 +52,29 @@ val LocalHighResBackdrops = staticCompositionLocalOf { false }
 
 @Composable
 fun OpenReelTheme(
+    theme: AppTheme = AppTheme.DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = DarkColors,
-        typography = AppTypography,
-        content = content,
-    )
+    val palette = if (theme == AppTheme.ALI) AliColorPalette else DefaultColorPalette
+    val colorScheme = remember(theme) {
+        darkColorScheme(
+            primary = palette.accent,
+            onPrimary = palette.onAccent,
+            secondary = if (theme == AppTheme.ALI) palette.highlight else Color(0xFFB0B3B8),
+            background = palette.background,
+            onBackground = palette.textPrimary,
+            surface = palette.surface,
+            onSurface = palette.textPrimary,
+        )
+    }
+    CompositionLocalProvider(
+        LocalAppTheme provides theme,
+        LocalAppColors provides palette,
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            content = content,
+        )
+    }
 }

@@ -14,6 +14,8 @@ import coil.request.ImageRequest
 import coil.size.Size
 import coil.transform.Transformation
 import com.shieldstream.tv.ui.theme.AppColors
+import com.shieldstream.tv.ui.theme.LeopardTiles
+import com.shieldstream.tv.ui.theme.isAliTheme
 
 /** Decode size for softened backdrops. A quarter of TMDB's w1280, so decoding can subsample exactly. */
 private const val SoftWidth = 320
@@ -38,13 +40,24 @@ private const val SharpHeight = 720
 @Composable
 fun SoftBackdropImage(url: String, modifier: Modifier = Modifier, scrims: List<BackdropScrim> = emptyList()) {
     val context = LocalContext.current
-    val request = remember(url, scrims) {
+    val bgColor = AppColors.Background
+    val ali = isAliTheme()
+    val request = remember(url, scrims, bgColor, ali) {
+        val resolvedScrims = if (bgColor == Color.Black) scrims else scrims.map { it.copy(color = bgColor) }
         ImageRequest.Builder(context)
             .data(url)
             .size(SoftWidth, SoftHeight)
             .transformations(
-                if (scrims.isEmpty()) SoftenTransformation
-                else BakedScrimsTransformation(SoftWidth, SoftHeight, SoftRadius, scrims),
+                if (resolvedScrims.isEmpty()) SoftenTransformation
+                else BakedScrimsTransformation(
+                    width = SoftWidth,
+                    height = SoftHeight,
+                    blurRadius = SoftRadius,
+                    scrims = resolvedScrims,
+                    backgroundColor = bgColor.toArgb(),
+                    leopardTile = if (ali) LeopardTiles.backgroundPixels96 else null,
+                    leopardTileSize = if (ali) LeopardTiles.SOFT_BACKGROUND_SIZE else 0,
+                ),
             )
             .build()
     }
@@ -65,11 +78,24 @@ fun SoftBackdropImage(url: String, modifier: Modifier = Modifier, scrims: List<B
 @Composable
 fun ScrimmedBackdropImage(url: String, scrims: List<BackdropScrim>, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val request = remember(url, scrims) {
+    val bgColor = AppColors.Background
+    val ali = isAliTheme()
+    val request = remember(url, scrims, bgColor, ali) {
+        val resolvedScrims = if (bgColor == Color.Black) scrims else scrims.map { it.copy(color = bgColor) }
         ImageRequest.Builder(context)
             .data(url)
             .size(SharpWidth, SharpHeight)
-            .transformations(BakedScrimsTransformation(SharpWidth, SharpHeight, blurRadius = 0, scrims))
+            .transformations(
+                BakedScrimsTransformation(
+                    width = SharpWidth,
+                    height = SharpHeight,
+                    blurRadius = 0,
+                    scrims = resolvedScrims,
+                    backgroundColor = bgColor.toArgb(),
+                    leopardTile = if (ali) LeopardTiles.backgroundPixels160 else null,
+                    leopardTileSize = if (ali) LeopardTiles.BACKGROUND_SIZE else 0,
+                ),
+            )
             .build()
     }
     AsyncImage(
@@ -108,7 +134,7 @@ private object SoftenTransformation : Transformation {
 data class BackdropScrim(
     val horizontal: Boolean,
     val stops: List<Pair<Float, Float>>,
-    val color: Color = AppColors.Background,
+    val color: Color = Color.Black,
 ) {
     fun brush(): Brush {
         val colorStops = stops.map { (position, alpha) -> position to color.copy(alpha = alpha) }.toTypedArray()
@@ -142,11 +168,14 @@ private class BakedScrimsTransformation(
     private val height: Int,
     private val blurRadius: Int,
     private val scrims: List<BackdropScrim>,
+    private val backgroundColor: Int,
+    private val leopardTile: IntArray? = null,
+    private val leopardTileSize: Int = 0,
 ) : Transformation {
     override val cacheKey: String = if (blurRadius > 0) {
-        "soften-scrims-$width-$blurRadius-${scrims.hashCode()}"
+        "soften-scrims-$width-$blurRadius-$backgroundColor-${leopardTile != null}-${scrims.hashCode()}"
     } else {
-        "scrims-$width-$height-${scrims.hashCode()}"
+        "scrims-$width-$height-$backgroundColor-${leopardTile != null}-${scrims.hashCode()}"
     }
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
@@ -160,7 +189,7 @@ private class BakedScrimsTransformation(
             (scaledWidth - width) / 2, (scaledHeight - height) / 2, width, height,
         )
         boxBlur(pixels, width, height, blurRadius)
-        applyScrims(pixels, width, height, scrims, AppColors.Background.toArgb())
+        applyScrims(pixels, width, height, scrims, backgroundColor, leopardTile, leopardTileSize)
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         output.setPixels(pixels, 0, width, 0, 0, width, height)
         // Opaque bitmaps draw without blending, so the GPU can skip the background fills beneath.
@@ -171,9 +200,18 @@ private class BakedScrimsTransformation(
 
 /**
  * Flattens ARGB [pixels] over [background], then blends each scrim in order, matching gradients drawn
- * over the image. The result is fully opaque.
+ * over the image. When [leopardTile] is provided, scrims blend toward the tiled leopard pattern so
+ * the artwork fades seamlessly into the patterned canvas. The result is fully opaque.
  */
-internal fun applyScrims(pixels: IntArray, width: Int, height: Int, scrims: List<BackdropScrim>, background: Int) {
+internal fun applyScrims(
+    pixels: IntArray,
+    width: Int,
+    height: Int,
+    scrims: List<BackdropScrim>,
+    background: Int,
+    leopardTile: IntArray? = null,
+    leopardTileSize: Int = 0,
+) {
     // A horizontal scrim depends only on x and a vertical one only on y.
     val alphas = scrims.map { scrim ->
         if (scrim.horizontal) FloatArray(width) { x -> scrim.alphaAt((x + 0.5f) / width) }
@@ -183,20 +221,32 @@ internal fun applyScrims(pixels: IntArray, width: Int, height: Int, scrims: List
     val bgR = (background shr 16) and 0xFF
     val bgG = (background shr 8) and 0xFF
     val bgB = background and 0xFF
+    val useLeopard = leopardTile != null && leopardTileSize > 0
     for (y in 0 until height) {
+        val tileRow = if (useLeopard) (y % leopardTileSize) * leopardTileSize else 0
         for (x in 0 until width) {
             val i = y * width + x
             val p = pixels[i]
             val a = (p ushr 24) / 255f
-            var r = ((p shr 16) and 0xFF) * a + bgR * (1f - a)
-            var g = ((p shr 8) and 0xFF) * a + bgG * (1f - a)
-            var b = (p and 0xFF) * a + bgB * (1f - a)
+            val tilePixel = if (useLeopard) leopardTile!![tileRow + (x % leopardTileSize)] else 0
+            val baseR = if (useLeopard) (tilePixel shr 16) and 0xFF else bgR
+            val baseG = if (useLeopard) (tilePixel shr 8) and 0xFF else bgG
+            val baseB = if (useLeopard) tilePixel and 0xFF else bgB
+            var r = ((p shr 16) and 0xFF) * a + baseR * (1f - a)
+            var g = ((p shr 8) and 0xFF) * a + baseG * (1f - a)
+            var b = (p and 0xFF) * a + baseB * (1f - a)
             for (s in scrims.indices) {
                 val alpha = alphas[s][if (scrims[s].horizontal) x else y]
-                val c = colors[s]
-                r = r * (1f - alpha) + c[0] * alpha
-                g = g * (1f - alpha) + c[1] * alpha
-                b = b * (1f - alpha) + c[2] * alpha
+                if (useLeopard) {
+                    r = r * (1f - alpha) + baseR * alpha
+                    g = g * (1f - alpha) + baseG * alpha
+                    b = b * (1f - alpha) + baseB * alpha
+                } else {
+                    val c = colors[s]
+                    r = r * (1f - alpha) + c[0] * alpha
+                    g = g * (1f - alpha) + c[1] * alpha
+                    b = b * (1f - alpha) + c[2] * alpha
+                }
             }
             pixels[i] = (0xFF shl 24) or
                 ((r + 0.5f).toInt().coerceIn(0, 255) shl 16) or

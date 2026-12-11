@@ -1,6 +1,6 @@
 package com.shieldstream.tv.home
 
-import com.shieldstream.tv.ui.theme.AppColors
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -155,7 +155,7 @@ fun MainScreen(
     }
 
     val saveable = rememberSaveableStateHolder()
-    Box(Modifier.fillMaxSize().background(AppColors.Background)) {
+    Box(Modifier.fillMaxSize().themedScreenBackground()) {
         val openCategory = category
         if (openCategory != null) {
             CategoryScreen(

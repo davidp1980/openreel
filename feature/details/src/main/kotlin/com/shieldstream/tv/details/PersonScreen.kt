@@ -65,6 +65,7 @@ import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
 import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.ui.theme.AppColors
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 import kotlinx.coroutines.launch
 
 @Composable
@@ -100,7 +101,7 @@ fun PersonScreen(
     }
     BackHandler(onBack = handleBack)
 
-    Box(Modifier.fillMaxSize().background(AppColors.Background).onBackKey(enabled = menuItem == null, onBack = onBack)) {
+    Box(Modifier.fillMaxSize().themedScreenBackground().onBackKey(enabled = menuItem == null, onBack = onBack)) {
         when (val current = state) {
             PersonUiState.Loading -> CircularProgressIndicator(
                 color = Color.White,

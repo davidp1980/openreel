@@ -2,6 +2,7 @@ package com.shieldstream.tv.data.repository
 
 import com.shieldstream.tv.domain.SourceProvider
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.DeviceOptimization
 import android.content.Context
@@ -305,6 +306,14 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setLanguage(language: AppLanguage) {
         prefs.edit().putString(AppLanguage.PREF_KEY, language.name).commit()
+    }
+
+    override val appTheme: Flow<AppTheme> = profiles.active
+        .map { it.theme }.distinctUntilChanged()
+    override val appThemeCurrent: AppTheme get() = profiles.active.value.theme
+
+    override suspend fun setAppTheme(theme: AppTheme) {
+        profiles.save(profiles.active.value.copy(theme = theme))
     }
 
     override val token: Flow<String?> = tokenFlow

@@ -1,6 +1,7 @@
 package com.shieldstream.tv.ui.component
 
 import com.shieldstream.tv.ui.theme.AppColors
+import com.shieldstream.tv.ui.theme.DefaultColorPalette
 import com.shieldstream.tv.ui.theme.AppShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -150,7 +151,7 @@ private object BadgeColors {
     val DolbyVision = Neutral
     val Codec = Neutral
     val Hardware = Neutral
-    val Software = AppColors.Warning
+    val Software = DefaultColorPalette.warning
     val OnLight = Color(0xFF141418)
     val SoftwareOnLight = Color(0xFFB45309)
 }

@@ -1,6 +1,8 @@
 package com.shieldstream.tv.home
 
+import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.leopardFocusBorder
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import androidx.compose.foundation.background
@@ -342,12 +344,13 @@ private fun FilterChip(
         modifier
             .background(
                 when {
-                    focused -> Color.White
-                    selected -> Color.White.copy(alpha = 0.22f)
-                    else -> Color.White.copy(alpha = 0.08f)
+                    focused -> AppColors.Accent
+                    selected -> AppColors.ControlSelected
+                    else -> AppColors.ControlIdle
                 },
                 AppShapes.Pill,
             )
+            .leopardFocusBorder(focused, AppShapes.Pill, defaultWidth = 0.dp, aliWidth = 2.dp)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
@@ -357,7 +360,7 @@ private fun FilterChip(
     ) {
         Text(
             label,
-            color = if (focused) Color.Black else Color.White,
+            color = if (focused) AppColors.OnAccent else AppColors.TextPrimary,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
         )
     }

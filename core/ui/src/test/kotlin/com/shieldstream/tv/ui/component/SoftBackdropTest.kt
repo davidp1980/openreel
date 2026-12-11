@@ -1,5 +1,7 @@
 package com.shieldstream.tv.ui.component
 
+import androidx.compose.ui.graphics.Color
+import com.shieldstream.tv.ui.theme.LeopardTiles
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -77,5 +79,30 @@ class SoftBackdropTest {
         val expected = pixels.copyOf()
         boxBlur(pixels, 3, 3, radius = 0)
         assertArrayEquals(expected, pixels)
+    }
+
+    @Test
+    fun `leopard scrims blend covered areas to pink leopard and preserve uncovered artwork`() {
+        val width = 20
+        val height = 8
+        val original = gray(200)
+        val pixels = IntArray(width * height) { original }
+        val pinkBg = 0xFF1F0614.toInt()
+        val scrims = listOf(
+            BackdropScrim(horizontal = true, stops = listOf(0f to 1f, 0.5f to 0f), color = Color(pinkBg)),
+        )
+        val tile = LeopardTiles.backgroundPixels96
+        applyScrims(
+            pixels = pixels,
+            width = width,
+            height = height,
+            scrims = scrims,
+            background = pinkBg,
+            leopardTile = tile,
+            leopardTileSize = LeopardTiles.SOFT_BACKGROUND_SIZE,
+        )
+        assertTrue(pixels.all { it ushr 24 == 0xFF })
+        assertEquals(tile[0], pixels[0])
+        assertEquals(original, pixels[width - 1])
     }
 }

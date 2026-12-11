@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.settings.QrCode
 import com.shieldstream.tv.ui.component.AppIcons
 import com.shieldstream.tv.ui.component.TvButton
+import com.shieldstream.tv.ui.theme.themedScreenBackground
 import kotlinx.coroutines.delay
 
 @Composable
@@ -47,7 +48,7 @@ fun TraktConnectScreen(onDone: () -> Unit, viewModel: TraktConnectViewModel = hi
         runCatching { buttonRequester.requestFocus() }
     }
 
-    Box(Modifier.fillMaxSize().background(ProfileBackground)) {
+    Box(Modifier.fillMaxSize().themedScreenBackground(raised = true)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp),

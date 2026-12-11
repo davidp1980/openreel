@@ -3,6 +3,7 @@ package com.shieldstream.tv.data.repository
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.AppTheme
 import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.Profile
@@ -168,5 +169,26 @@ class ProfileRepositoryImplTest {
 
         assertFalse(repository.profiles.value.any { it.id == deleted.id })
         verify { cleanup.delete(deleted.id) }
+    }
+
+    @Test
+    fun `profile theme persists across repository reloads and defaults for legacy profiles`() {
+        val cleanup = mockk<ProfileDataCleaner>(relaxed = true)
+        val texts = mockk<Texts>(relaxed = true)
+        val repository = ProfileRepositoryImpl(context, cleanup, texts)
+        val ali = Profile(id = "ali", name = "Ali", avatar = 11, theme = AppTheme.ALI)
+        repository.save(ali)
+        repository.select(ali.id)
+
+        val reloaded = ProfileRepositoryImpl(context, cleanup, texts)
+        assertEquals(AppTheme.ALI, reloaded.active.value.theme)
+
+        context.getSharedPreferences("profiles", Context.MODE_PRIVATE).edit()
+            .putString("list", """[{"id":"legacy","name":"Legacy","avatar":0}]""")
+            .putString("active", "legacy")
+            .commit()
+
+        val legacyReloaded = ProfileRepositoryImpl(context, cleanup, texts)
+        assertEquals(AppTheme.DEFAULT, legacyReloaded.active.value.theme)
     }
 }
