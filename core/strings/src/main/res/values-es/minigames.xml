@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="minigames_title">Minijuegos</string>
+    <string name="minigames_subtitle">Juegos arcade retro pensados para el mando de la tele.</string>
+    <string name="minigames_best_score">Récord: %1$d</string>
+    <string name="minigames_no_record">Sin récord todavía</string>
+    <string name="minigames_play">Jugar</string>
+    <string name="minigames_more_coming">Más minijuegos próximamente</string>
+    <string name="minigame_orange_war_title">Guerra de naranjas</string>
+    <string name="minigame_orange_war_desc">Coge las naranjas con tu cesto. Si cae una explosiva, lánzasela al rival por encima del muro antes de que estalle.</string>
+    <string name="minigame_orange_war_players">1–2 jugadores</string>
+    <string name="minigame_orange_war_controls">◀ ▶ Mover  ·  OK / ▲ Lanzar  ·  Atrás Pausa</string>
+</resources>

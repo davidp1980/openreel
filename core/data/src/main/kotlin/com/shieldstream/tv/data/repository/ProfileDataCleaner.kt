@@ -20,6 +20,7 @@ class ProfileDataCleaner @Inject constructor(
             MyListRepositoryImpl.prefsNameFor(profileId),
             EpisodeTrackingRepositoryImpl.prefsNameFor(profileId),
             TrackMemoryRepositoryImpl.prefsNameFor(profileId),
+            MinigameScoresRepositoryImpl.prefsNameFor(profileId),
         )) {
             if (Build.VERSION.SDK_INT >= 24) {
                 context.deleteSharedPreferences(name)

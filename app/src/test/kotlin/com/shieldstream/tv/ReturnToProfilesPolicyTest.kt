@@ -21,6 +21,7 @@ class ReturnToProfilesPolicyTest {
         assertTrue(shouldReturnToProfiles("details", screenOff = true))
         assertTrue(shouldReturnToProfiles("person/{personId}", screenOff = true))
         assertTrue(shouldReturnToProfiles("player", screenOff = true))
+        assertTrue(shouldReturnToProfiles("minigame/{gameId}", screenOff = true))
         assertTrue(shouldReturnToProfiles("settings", screenOff = true))
         assertTrue(shouldReturnToProfiles("addons", screenOff = true))
 
@@ -36,6 +37,7 @@ class ReturnToProfilesPolicyTest {
         assertTrue(shouldReturnToProfiles("details", screenOff = false))
         assertTrue(shouldReturnToProfiles("person/{personId}", screenOff = false))
         assertTrue(shouldReturnToProfiles("player", screenOff = false))
+        assertTrue(shouldReturnToProfiles("minigame/{gameId}", screenOff = false))
 
         assertFalse(shouldReturnToProfiles("settings", screenOff = false))
         assertFalse(shouldReturnToProfiles("addons", screenOff = false))

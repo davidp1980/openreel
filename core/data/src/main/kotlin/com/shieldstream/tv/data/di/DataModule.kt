@@ -39,6 +39,8 @@ import com.shieldstream.tv.data.skip.IntroDbRepository
 import com.shieldstream.tv.domain.SkipSegmentsRepository
 import com.shieldstream.tv.data.repository.MyListRepositoryImpl
 import com.shieldstream.tv.domain.MyListRepository
+import com.shieldstream.tv.data.repository.MinigameScoresRepositoryImpl
+import com.shieldstream.tv.domain.MinigameScoresRepository
 import com.shieldstream.tv.domain.IthilLibraryRepository
 import com.shieldstream.tv.data.repository.IthilLibraryRepositoryImpl
 import com.shieldstream.tv.data.repository.IthilUpdateRepositoryImpl
@@ -140,6 +142,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindMyListRepository(impl: MyListRepositoryImpl): MyListRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMinigameScoresRepository(impl: MinigameScoresRepositoryImpl): MinigameScoresRepository
 
     @Binds
     @Singleton

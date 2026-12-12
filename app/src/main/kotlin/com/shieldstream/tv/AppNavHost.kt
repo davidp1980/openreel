@@ -18,6 +18,8 @@ import com.shieldstream.tv.details.PersonScreen
 import com.shieldstream.tv.domain.EpisodeTarget
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.home.MainScreen
+import com.shieldstream.tv.minigames.MinigameHostScreen
+import com.shieldstream.tv.minigames.MinigamesHubScreen
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.player.PlayerScreen
 import com.shieldstream.tv.settings.AddonsScreen
@@ -195,6 +197,17 @@ fun AppNavHost(
                     }
                 },
                 consumeLastLiveChannelKey = holder::consumeLastLiveChannelKey,
+                minigamesContent = { preferNavFocus, onExitTop ->
+                    MinigamesHubScreen(
+                        onPlayGame = { gameId ->
+                            if (entry.isVisible()) {
+                                navController.navigate("minigame/$gameId") { launchSingleTop = true }
+                            }
+                        },
+                        preferNavFocus = preferNavFocus,
+                        onExitTop = onExitTop,
+                    )
+                },
             )
             UpdatePrompt()
         }
@@ -231,6 +244,13 @@ fun AppNavHost(
         }
         composable("player") { entry ->
             PlayerScreen(onBack = { if (entry.isVisible()) navController.popBackStack() })
+        }
+        composable("minigame/{gameId}") { entry ->
+            val gameId = entry.arguments?.getString("gameId") ?: return@composable
+            MinigameHostScreen(
+                gameId = gameId,
+                onBack = { if (entry.isVisible()) navController.popBackStack() },
+            )
         }
         composable("settings") { entry ->
             SettingsScreen(
@@ -286,10 +306,10 @@ fun AppNavHost(
     }
 }
 
-private val WATCH_NEXT_INTERRUPT_ROUTES = setOf("details", "person/{personId}", "player", "settings")
+private val WATCH_NEXT_INTERRUPT_ROUTES = setOf("details", "person/{personId}", "player", "settings", "minigame/{gameId}")
 
 private val PROFILE_RETURN_EXEMPT_ROUTES = setOf("setup", "phone_setup", "profiles")
-private val CONTENT_RETURN_ROUTES = setOf("main", "details", "person/{personId}", "player")
+private val CONTENT_RETURN_ROUTES = setOf("main", "details", "person/{personId}", "player", "minigame/{gameId}")
 
 internal fun shouldReturnToProfiles(currentRoute: String?, screenOff: Boolean): Boolean {
     if (currentRoute == null || currentRoute in PROFILE_RETURN_EXEMPT_ROUTES) return false

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.79] - 2026-12-12
+
+### Added
+
+- **Extensible Minigames section & per-profile high scores (`NavTab.MINIGAMES`, `TopNavBar`, `MainScreen`, `AppNavHost`, `:feature:minigames`, `MinigameScoresRepository`, `ProfileDataCleaner`):**
+  - Add a **Minigames / Minijuegos** tab to the top navigation bar (available on both standard and kids profiles, with horizontal scroll and tighter pill spacing for 1080p TVs) opening an extensible catalog hub (`MinigameCatalog`, `MinigamesHubScreen`) with crisp pixel-art previews and per-profile high-score badges persisted in `SharedPreferences`.
+- **Native port of «Guerra de naranjas» (`OrangeWarEngine`, `OrangeWarSprites`, `OrangeWarRenderer`, `OrangeWarAudio`, `OrangeWarScreen`):**
+  - Port the retro pixel-art arcade game natively to Kotlin + Jetpack Compose Canvas (`256×144` double-buffered bitmap scaled with `FilterQuality.None`) with PCM chiptune sound effects and music via `AudioTrack` (API 21+), AI rival, 1P vs CPU and 2P modes, pause menu, and full support for TV D-pad remotes, USB/Bluetooth keyboards, and dual Bluetooth gamepads.
+
 ## [1.0.78] - 2026-12-12
 
 ### Fixed

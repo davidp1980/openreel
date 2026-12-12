@@ -99,6 +99,7 @@ class SharedComponentsLocaleTest {
         composeRule.onNodeWithText("Documentales").assertExists()
         composeRule.onNodeWithText("Directo").assertExists()
         composeRule.onNodeWithText("Mi lista").assertExists()
+        composeRule.onNodeWithText("Minijuegos").assertExists()
         composeRule.onNodeWithContentDescription("Buscar").assertExists()
         composeRule.onNodeWithContentDescription("Ajustes").assertExists()
     }
@@ -114,6 +115,7 @@ class SharedComponentsLocaleTest {
         composeRule.onNodeWithText("Documentaries").assertExists()
         composeRule.onNodeWithText("Live TV").assertExists()
         composeRule.onNodeWithText("My list").assertExists()
+        composeRule.onNodeWithText("Minigames").assertExists()
         composeRule.onNodeWithContentDescription("Search").assertExists()
         composeRule.onNodeWithContentDescription("Settings").assertExists()
     }

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +68,7 @@ enum class NavTab(val icon: ImageVector) {
     EPISODES(LineIcons.Episodes),
     CALENDAR(LineIcons.Calendar),
     MY_LIST(LineIcons.Bookmark),
+    MINIGAMES(LineIcons.Gamepad),
 }
 
 @get:StringRes
@@ -80,6 +83,7 @@ private val NavTab.labelResource: Int
         NavTab.EPISODES -> StringsR.string.common_episodes
         NavTab.CALENDAR -> StringsR.string.calendar_title
         NavTab.MY_LIST -> StringsR.string.common_my_list
+        NavTab.MINIGAMES -> StringsR.string.common_minigames
     }
 
 /**
@@ -133,7 +137,7 @@ fun TopNavBar(
                     else -> Modifier
                 },
             )
-            .padding(horizontal = 48.dp, vertical = 10.dp)
+            .padding(horizontal = 32.dp, vertical = 10.dp)
             .onFocusChanged { onFocusChange(it.hasFocus) }
             .focusProperties {
                 onEnter = {
@@ -160,16 +164,20 @@ fun TopNavBar(
             contentAlignment = Alignment.Center,
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = if (solidBackground) {
-                    Modifier
-                } else {
-                    Modifier
-                        .background(AppColors.PillScrim, AppShapes.Pill)
-                        .then(if (ali) Modifier.border(1.5.dp, LeopardTiles.accentBrush, AppShapes.Pill) else Modifier)
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                },
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .then(
+                        if (solidBackground) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .background(AppColors.PillScrim, AppShapes.Pill)
+                                .then(if (ali) Modifier.border(1.5.dp, LeopardTiles.accentBrush, AppShapes.Pill) else Modifier)
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        },
+                    ),
             ) {
                 centerTabs.forEach { tab ->
                     val label = localizedStringResource(tab.labelResource)
@@ -317,7 +325,7 @@ private fun TopNavTabPill(
             }
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

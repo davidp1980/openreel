@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="minigames_title">Minigames</string>
+    <string name="minigames_subtitle">Retro arcade games built for the TV remote.</string>
+    <string name="minigames_best_score">Best: %1$d</string>
+    <string name="minigames_no_record">No record yet</string>
+    <string name="minigames_play">Play</string>
+    <string name="minigames_more_coming">More minigames coming soon</string>
+    <string name="minigame_orange_war_title">Orange War</string>
+    <string name="minigame_orange_war_desc">Catch falling oranges in your basket. If a bomb drops in, throw it over the wall at your rival before it blows up.</string>
+    <string name="minigame_orange_war_players">1–2 players</string>
+    <string name="minigame_orange_war_controls">◀ ▶ Move  ·  OK / ▲ Throw  ·  Back Pause</string>
+</resources>

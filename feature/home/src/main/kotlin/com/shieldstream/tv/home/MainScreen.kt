@@ -51,6 +51,7 @@ fun MainScreen(
     profileAvatar: Int = 0,
     kidsProfile: Boolean = false,
     onSwitchProfile: () -> Unit = {},
+    minigamesContent: @Composable (preferNavFocus: Boolean, onExitTop: () -> Unit) -> Unit = { _, _ -> },
 ) {
     var savedTab by rememberSaveable { mutableStateOf(NavTab.HOME) }
     val tabs = availableNavTabs(kidsProfile)
@@ -217,6 +218,7 @@ fun MainScreen(
                                 consumeLastLiveChannelKey = consumeLastLiveChannelKey,
                                 preferNavFocus = preferNavFocus,
                             )
+                            NavTab.MINIGAMES -> minigamesContent(preferNavFocus, focusNav)
                             else -> saveable.SaveableStateProvider("tab_${tab.name}") {
                                 MyListScreen(
                                     onItemClick = onOpenItem,

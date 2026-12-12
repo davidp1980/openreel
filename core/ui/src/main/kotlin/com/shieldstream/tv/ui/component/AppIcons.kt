@@ -89,6 +89,12 @@ object AppIcons {
     )
     val SkipNext = icon("skip_next", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z")
     val FastForward = icon("fast_forward", "M4,18l8.5,-6L4,6v12zM13,6v12l8.5,-6L13,6z")
+    val Trophy = icon(
+        "trophy",
+        "M19,5h-2V3H7v2H5C3.9,5 3,5.9 3,7v1c0,2.55 1.92,4.63 4.39,4.94A5.01,5.01 0,0 0,11 15.9V19H7v2h10v-2h-4v-3.1" +
+            "a5.01,5.01 0,0 0,3.61 -2.96C19.08,12.63 21,10.55 21,8V7C21,5.9 20.1,5 19,5zM5,8V7h2v3.82C5.84,10.4 5,9.3 5,8z" +
+            "M19,8c0,1.3 -0.84,2.4 -2,2.82V7h2V8z",
+    )
 
     private fun icon(name: String, path: String): ImageVector =
         ImageVector.Builder(
@@ -158,6 +164,11 @@ object LineIcons {
         "line_settings",
         "M4,7H12 M16,7H20 M16,7A2,2 0,1 1,12,7A2,2 0,1 1,16,7Z " +
             "M4,17H7 M11,17H20 M11,17A2,2 0,1 1,7,17A2,2 0,1 1,11,17Z",
+    )
+    val Gamepad = line(
+        "line_gamepad",
+        "M6,7H18a4,4 0,0 1,3.9 4.9L20.8,16.5a2.2,2.2 0,0 1,-4 0.6L15,15H9L7.2,17.1a2.2,2.2 0,0 1,-4 -0.6" +
+            "L2.1,11.9A4,4 0,0 1,6,7Z M6.5,11H9.5 M8,9.5V12.5 M15.5,10.5H15.51 M17.5,12.5H17.51",
     )
 
     private fun line(name: String, path: String): ImageVector =

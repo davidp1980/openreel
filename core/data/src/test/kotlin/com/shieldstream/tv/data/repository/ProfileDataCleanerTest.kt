@@ -83,6 +83,7 @@ class ProfileDataCleanerTest {
         WatchProgressRepositoryImpl.prefsNameFor(profileId),
         MyListRepositoryImpl.prefsNameFor(profileId),
         EpisodeTrackingRepositoryImpl.prefsNameFor(profileId),
+        MinigameScoresRepositoryImpl.prefsNameFor(profileId),
     )
 
     private companion object {
