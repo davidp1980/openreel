@@ -272,6 +272,8 @@ class PlayerViewModel @Inject constructor(
         texts = texts,
         spanishOnly = spanishOnly,
         spanishFirst = spanishFirst,
+        originalLanguage = mediaSnapshot?.originalLanguage,
+        avoidForeignOnlyAudio = !isLive && playbackSnapshot?.manualPick != true,
     )
 
     private val subtitleCoordinator = SubtitleCoordinator(
@@ -984,10 +986,16 @@ class PlayerViewModel @Inject constructor(
                 }
             },
         )
-        if (spanishFirst) {
-            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setPreferredAudioLanguages("es-ES", "es", "spa")
-                .build()
+        if (!isLive) {
+            val preferredAudio = preferredAudioLanguages(
+                spanishFirst = spanishFirst,
+                originalLanguage = mediaSnapshot?.originalLanguage,
+            )
+            if (preferredAudio.isNotEmpty()) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setPreferredAudioLanguages(*preferredAudio.toTypedArray())
+                    .build()
+            }
         }
         // Home/ON_STOP recrea el mismo recurso: conserva selección automática y manual de pistas.
         trackSelectionToRestore?.let { player.trackSelectionParameters = it }
@@ -1198,4 +1206,20 @@ class PlayerViewModel @Inject constructor(
         val s = total % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
     }
+}
+
+internal fun preferredAudioLanguages(
+    spanishFirst: Boolean,
+    originalLanguage: String?,
+): List<String> {
+    val spanish = listOf("es-ES", "es", "spa")
+    val orig = originalLanguage?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+    val origAliases = orig?.let(::languageAliases).orEmpty()
+    val english = listOf("en", "eng")
+    return buildList {
+        if (spanishFirst) addAll(spanish)
+        addAll(origAliases)
+        if (orig != "en") addAll(english)
+        if (!spanishFirst) addAll(spanish)
+    }.distinct()
 }

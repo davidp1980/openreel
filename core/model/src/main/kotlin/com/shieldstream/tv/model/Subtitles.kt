@@ -8,6 +8,7 @@ data class PlaybackMedia(
     val year: Int?,
     val season: Int? = null,
     val episode: Int? = null,
+    val originalLanguage: String? = null,
 )
 
 data class SubtitleQuery(

@@ -27,6 +27,7 @@ import com.shieldstream.tv.model.Episode
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.PlaybackMedia
 import com.shieldstream.tv.model.SourceExclusions
+import com.shieldstream.tv.model.SourceLanguagePreference
 import com.shieldstream.tv.model.SourceSimilarity
 import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.StreamSource
@@ -93,6 +94,7 @@ sealed interface DetailsUiState {
         val progress: Map<String, WatchProgress> = emptyMap(),
         val spanishFirst: Boolean = false,
         val spanishOnly: Boolean = false,
+        val preferSpanishForStart: Boolean = false,
         val sourceExclusions: SourceExclusions = SourceExclusions(),
         val inMyList: Boolean = false,
         val following: Boolean = false,
@@ -340,6 +342,8 @@ class DetailsViewModel @Inject constructor(
             trace("details_ready")
             val spanishFirst = settings.spanishFirst.first()
             val spanishOnly = settings.spanishOnlySources.first()
+            val sourceSortConfig = settings.sourceSortConfig.firstOrNull() ?: SourceSortConfig.DEFAULT
+            val preferSpanishForStart = effectivePreferSpanish(spanishFirst, sourceSortConfig)
             val sourceExclusions = settings.sourceExclusions.first()
             val ageBlocked = !AgeRatings.allows(ageLimit, details.minimumAge)
             if (request.playImmediately) {
@@ -350,6 +354,7 @@ class DetailsViewModel @Inject constructor(
                         inMyList = myList.contains(details.item.type, details.item.id),
                         spanishFirst = spanishFirst,
                         spanishOnly = spanishOnly,
+                        preferSpanishForStart = preferSpanishForStart,
                         sourceExclusions = sourceExclusions,
                         ageBlocked = ageBlocked,
                     )
@@ -361,6 +366,7 @@ class DetailsViewModel @Inject constructor(
                     inMyList = myList.contains(details.item.type, details.item.id),
                     spanishFirst = spanishFirst,
                     spanishOnly = spanishOnly,
+                    preferSpanishForStart = preferSpanishForStart,
                     sourceExclusions = sourceExclusions,
                     ageBlocked = ageBlocked,
                 )
@@ -488,7 +494,13 @@ class DetailsViewModel @Inject constructor(
             return
         }
         when (val s = c.sources) {
-            is SourcesState.Ready -> if (c.eligibleSources(s.sources).isEmpty() && s.pending.isNotEmpty()) {
+            is SourcesState.Ready -> if (shouldWaitForMoreSources(
+                    eligible = c.eligibleSources(s.sources),
+                    pending = s.pending,
+                    preferSpanish = c.preferSpanishForStart,
+                    requireCachedQuota = false,
+                )
+            ) {
                 pendingFromStart = fromStart
                 updateContent { it.copy(pendingPlay = true) }
             } else {
@@ -508,7 +520,14 @@ class DetailsViewModel @Inject constructor(
         val sameEpisode = c.selectedEpisode == episode
         val ready = c.sources as? SourcesState.Ready
         if (sameEpisode && ready != null) {
-            if (c.eligibleSources(ready.sources).isEmpty() && ready.pending.isNotEmpty()) {
+            if (shouldWaitForMoreSources(
+                    eligible = c.eligibleSources(ready.sources),
+                    pending = ready.pending,
+                    preferSpanish = c.preferSpanishForStart,
+                    requireCachedQuota = false,
+                )
+            ) {
+                pendingFromStart = fromStart
                 updateContent { it.copy(pendingPlay = true) }
                 return
             }
@@ -602,6 +621,7 @@ class DetailsViewModel @Inject constructor(
             val sourceExclusions = settings.sourceExclusions.first()
             val hdrPreference = settings.hdrPreference.first()
             val sourceSortConfig = settings.sourceSortConfig.firstOrNull() ?: SourceSortConfig.DEFAULT
+            val preferSpanishForStart = effectivePreferSpanish(spanishFirst, sourceSortConfig)
             val optimization = settings.deviceOptimization.first()
             val capabilities = deviceCapabilities.capabilities
             val hardwareCodecs = when (optimization) {
@@ -612,6 +632,7 @@ class DetailsViewModel @Inject constructor(
                 it.copy(
                     spanishFirst = spanishFirst,
                     spanishOnly = spanishOnly,
+                    preferSpanishForStart = preferSpanishForStart,
                     sourceExclusions = sourceExclusions,
                 )
             }
@@ -631,6 +652,7 @@ class DetailsViewModel @Inject constructor(
                         hardwareVideoCodecs = hardwareCodecs,
                         supportedAudioCodecs = capabilities.supportedAudioCodecs,
                         preferSpanish = spanishFirst,
+                        originalLanguage = content()?.details?.originalLanguage ?: c.details.originalLanguage,
                         hdrPreference = hdrPreference,
                         sortConfig = sourceSortConfig,
                     )
@@ -660,8 +682,15 @@ class DetailsViewModel @Inject constructor(
         val c = content() ?: return
         if (!c.pendingPlay || !detailsLoaded) return
         val ready = c.sources as? SourcesState.Ready ?: return
-        val enoughCached = c.eligibleSources(ready.sources).count { it.isCached } >= MIN_CACHED_TO_START
-        if (!enoughCached && ready.pending.isNotEmpty()) return
+        if (shouldWaitForMoreSources(
+                eligible = c.eligibleSources(ready.sources),
+                pending = ready.pending,
+                preferSpanish = c.preferSpanishForStart,
+                requireCachedQuota = true,
+            )
+        ) {
+            return
+        }
         updateContent { it.copy(pendingPlay = false) }
         startPlayback(ready.sources, startIndex = 0, fromStart = pendingFromStart)
     }
@@ -740,6 +769,7 @@ class DetailsViewModel @Inject constructor(
             imdbId = item.imdbId,
             title = item.title,
             originalTitle = c.details.originalTitle,
+            originalLanguage = c.details.originalLanguage,
             year = item.year,
             season = episode?.season,
             episode = episode?.number,
@@ -779,4 +809,30 @@ class DetailsViewModel @Inject constructor(
         const val STARTUP_TRACE_TAG = "StartupTrace"
         const val MIN_CACHED_TO_START = 3
     }
+}
+
+internal fun effectivePreferSpanish(spanishFirst: Boolean, sortConfig: SourceSortConfig): Boolean =
+    when (sortConfig.languagePreference) {
+        SourceLanguagePreference.FOLLOW_PROFILE -> spanishFirst
+        SourceLanguagePreference.SPANISH_FIRST -> true
+        SourceLanguagePreference.ORIGINAL_FIRST -> false
+    }
+
+internal fun shouldWaitForMoreSources(
+    eligible: List<StreamSource>,
+    pending: Set<String>,
+    preferSpanish: Boolean,
+    requireCachedQuota: Boolean,
+    minCachedToStart: Int = 3,
+): Boolean {
+    if (pending.isEmpty()) return false
+    if (eligible.isEmpty()) return true
+    val hasSpanish = eligible.any { it.advertisesSpanishAudio }
+    if (preferSpanish && !hasSpanish) return true
+    if (requireCachedQuota) {
+        val enoughCached = eligible.count { it.isCached } >= minCachedToStart
+        val hasCachedSpanish = !preferSpanish || eligible.any { it.isCached && it.advertisesSpanishAudio }
+        if (!enoughCached || !hasCachedSpanish) return true
+    }
+    return false
 }

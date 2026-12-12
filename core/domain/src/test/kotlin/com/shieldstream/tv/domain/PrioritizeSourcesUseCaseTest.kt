@@ -626,6 +626,64 @@ class PrioritizeSourcesUseCaseTest {
         assertEquals(SourcePriorityCriterion.QUALITY, moved.priorityOrder.first())
     }
 
+    @Test
+    fun `english VO beats 4K russian dub and russian with ES subs on non-russian movie`() {
+        val russian4k = source(
+            id = "ru-4k",
+            title = "Movie.2023.RUS.2160p.BDRemux",
+            quality = Quality.UHD_2160,
+            sizeBytes = 50_000_000_000L,
+            languages = listOf("RU", "ES"),
+        )
+        val english1080 = source(
+            id = "en-1080",
+            title = "Movie.2023.1080p.WEB-DL",
+            quality = Quality.FHD_1080,
+            sizeBytes = 4_000_000_000L,
+            languages = listOf("EN"),
+        )
+
+        val spanishPrefResult = prioritize(
+            listOf(russian4k, english1080),
+            supportedHdr = setOf(HdrType.SDR),
+            preferSpanish = true,
+            originalLanguage = "en",
+        )
+        assertEquals(listOf("en-1080", "ru-4k"), spanishPrefResult.map { it.id })
+
+        val originalPrefResult = prioritize(
+            listOf(russian4k, english1080),
+            supportedHdr = setOf(HdrType.SDR),
+            preferSpanish = false,
+            originalLanguage = "en",
+        )
+        assertEquals(listOf("en-1080", "ru-4k"), originalPrefResult.map { it.id })
+    }
+
+    @Test
+    fun `russian original film does not demote russian VO release`() {
+        val russian4k = source(
+            id = "ru-4k",
+            title = "Stalker.1979.RUS.2160p",
+            quality = Quality.UHD_2160,
+            languages = listOf("RU"),
+        )
+        val english1080 = source(
+            id = "en-1080",
+            title = "Stalker.1979.ENG.1080p",
+            quality = Quality.FHD_1080,
+            languages = listOf("EN"),
+        )
+
+        val result = prioritize(
+            listOf(english1080, russian4k),
+            supportedHdr = setOf(HdrType.SDR),
+            preferSpanish = false,
+            originalLanguage = "ru",
+        )
+        assertEquals(listOf("ru-4k", "en-1080"), result.map { it.id })
+    }
+
     private fun source(
         id: String,
         title: String = id,

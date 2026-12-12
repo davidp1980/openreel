@@ -214,15 +214,98 @@ class SourceFailoverControllerTest {
         assertEquals(SourceFailoverAction.SwitchSource(2, "switching audio"), action)
     }
 
+    @Test
+    fun `non-spanish-only mode switches away from russian-only track on english movie`() = runTest {
+        val fixture = Fixture(
+            queue = listOf(
+                source(id = "rus", title = "Movie 2023 RUS"),
+                source(id = "eng", title = "Movie 2023 1080p"),
+            ),
+            spanishOnly = false,
+            spanishFirst = true,
+            originalLanguage = "en",
+            avoidForeignOnlyAudio = true,
+        )
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkSpanishAudio(Player.STATE_READY, audioTracks("ru"))
+
+        assertEquals(SourceFailoverAction.SwitchSource(1, "switching foreign dub"), action)
+    }
+
+    @Test
+    fun `non-spanish-only mode keeps source when multi-track has english alongside russian`() = runTest {
+        val fixture = Fixture(
+            queue = listOf(
+                source(id = "rus-eng", title = "Movie 2023 RUS ENG"),
+                source(id = "eng", title = "Movie 2023 1080p"),
+            ),
+            spanishOnly = false,
+            spanishFirst = false,
+            originalLanguage = "en",
+            avoidForeignOnlyAudio = true,
+        )
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkSpanishAudio(Player.STATE_READY, audioTracks("ru", "eng"))
+
+        assertEquals(SourceFailoverAction.Ignored, action)
+    }
+
+    @Test
+    fun `non-spanish-only mode accepts russian audio when original language is russian`() = runTest {
+        val fixture = Fixture(
+            queue = listOf(source(id = "rus", title = "Come and See 1985")),
+            spanishOnly = false,
+            spanishFirst = false,
+            originalLanguage = "ru",
+            avoidForeignOnlyAudio = true,
+        )
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkSpanishAudio(Player.STATE_READY, audioTracks("ru"))
+
+        assertEquals(SourceFailoverAction.Ignored, action)
+    }
+
+    @Test
+    fun `non-spanish-only mode ignores untagged tracks`() = runTest {
+        val fixture = Fixture(
+            queue = listOf(
+                source(id = "und", title = "Movie 2023"),
+                source(id = "eng", title = "Movie 2023 1080p"),
+            ),
+            spanishOnly = false,
+            spanishFirst = false,
+            originalLanguage = "en",
+            avoidForeignOnlyAudio = true,
+        )
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkSpanishAudio(Player.STATE_READY, audioTracks("und"))
+
+        assertEquals(SourceFailoverAction.Ignored, action)
+    }
+
     private class Fixture(
         queue: List<StreamSource>,
         spanishOnly: Boolean = false,
         spanishFirst: Boolean = false,
+        originalLanguage: String? = null,
+        avoidForeignOnlyAudio: Boolean = false,
     ) {
         val requested = mutableListOf<String>()
         var behavior: (StreamSource) -> Flow<ResolveState> = { flowOf(ResolveState.Ready("url:${it.id}")) }
         private val resolver = mockk<ResolveStreamUseCase>()
-        val controller = SourceFailoverController(queue, resolver, TestTexts, spanishOnly, spanishFirst)
+        val controller = SourceFailoverController(
+            queue = queue,
+            resolveStreamUseCase = resolver,
+            texts = TestTexts,
+            spanishOnly = spanishOnly,
+            spanishFirst = spanishFirst,
+            originalLanguage = originalLanguage,
+            avoidForeignOnlyAudio = avoidForeignOnlyAudio,
+        )
 
         init {
             every { resolver.invoke(any()) } answers {
@@ -240,6 +323,7 @@ class SourceFailoverControllerTest {
             StringsR.string.player_none_of_the_sources_tried_is_cached -> "none cached "
             StringsR.string.player_no_other_working_spanish_source_back_to -> "fallback"
             StringsR.string.player_no_spanish_audio_trying_another_source -> "switching Spanish"
+            StringsR.string.player_foreign_audio_trying_another_source -> "switching foreign dub"
             StringsR.string.player_no_sources_with_verified_spanish_audio_available -> "no verified Spanish"
             StringsR.string.player_this_source_has_no_spanish_audio -> "not Spanish"
             StringsR.string.player_no_supported_audio_trying_another_source -> "switching audio"
@@ -273,17 +357,19 @@ class SourceFailoverControllerTest {
         resolveUrl = resolveUrl,
     )
 
-    private fun audioTracks(language: String, support: Int = C.FORMAT_HANDLED): Tracks {
-        val format = Format.Builder()
-            .setId("audio-$language")
-            .setLanguage(language)
-            .setSampleMimeType(MimeTypes.AUDIO_AAC)
-            .build()
+    private fun audioTracks(vararg languages: String, support: Int = C.FORMAT_HANDLED): Tracks {
+        val formats = languages.mapIndexed { idx, language ->
+            Format.Builder()
+                .setId("audio-$idx-$language")
+                .setLanguage(language)
+                .setSampleMimeType(MimeTypes.AUDIO_AAC)
+                .build()
+        }.toTypedArray()
         val group = Tracks.Group(
-            TrackGroup("audio", format),
+            TrackGroup("audio", *formats),
             false,
-            intArrayOf(support),
-            booleanArrayOf(false),
+            IntArray(formats.size) { support },
+            BooleanArray(formats.size) { false },
         )
         return Tracks(listOf(group))
     }

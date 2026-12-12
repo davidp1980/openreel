@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.77] - 2026-12-12
+
+### Fixed
+
+- **Return to profile picker on TV off / backgrounding (`MainActivity`, `AppNavHost`, `SelectedContentHolder`):**
+  - Clear active item/playback state and navigate back to the profile selector (`profiles`) on `ACTION_SCREEN_OFF` (from any screen except setup/profiles) and on `onStop()` from content screens (`main`, `details`, `person`, `player`) so turning off the TV protects kid profiles on the next launch.
+- **Prevent Russian / unexpected foreign dubs when opening cast or related titles (`TmdbDto`, `CatalogRepositoryImpl`, `SpanishAudio`, `PrioritizeSourcesUseCase`, `DetailsViewModel`, `PlayerViewModel`, `SourceFailoverController`):**
+  - Propagate TMDB `original_language` through Details and `PlaybackMedia`, detect Cyrillic and Russian tracker releases (`RuTracker`, `Rutor`, `Kinozal`, `RUS`) in `parseLanguages` (including `fileName`), and follow `sourceSortConfig.languagePreference` in `torrentioStreams`.
+  - Deprioritize foreign-only dubs (`-2`) and ignore Spanish subtitle flags on Russian tracker releases during source scoring, wait for pending Spanish providers in `DetailsViewModel` before starting playback when Spanish is preferred, apply ordered preferred audio tracks (`Spanish → originalLanguage → English` or `originalLanguage → English → Spanish`) in `PlayerViewModel`, and automatically skip single-language foreign dubs (while preserving original-language Russian films and untagged tracks).
+
 ## [1.0.76] - 2026-12-11
 
 ### Added

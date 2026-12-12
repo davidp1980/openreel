@@ -34,6 +34,7 @@ import com.shieldstream.tv.domain.IthilAccessRepository
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.SettingsRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import com.shieldstream.tv.model.AudioCodec
 import com.shieldstream.tv.model.CatalogDetails
 import com.shieldstream.tv.model.CatalogItem
@@ -49,6 +50,7 @@ import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.RowStyle
 import com.shieldstream.tv.model.Season
 import com.shieldstream.tv.model.ShowAiring
+import com.shieldstream.tv.model.SourceLanguagePreference
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.VideoCodec
 import com.shieldstream.tv.network.api.TmdbApi
@@ -668,6 +670,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 ),
                 logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_name),
                 originalTitle = englishTitle(d.translations) ?: d.original_name,
+                originalLanguage = d.original_language?.trim()?.lowercase()?.takeIf { it.isNotBlank() },
                 runtimeMinutes = d.episode_run_time.firstOrNull(),
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
@@ -705,6 +708,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 ),
                 logoUrl = pickLogo(d.images, d.translations, resolvedTitle, d.original_title),
                 originalTitle = englishTitle(d.translations) ?: d.original_title,
+                originalLanguage = d.original_language?.trim()?.lowercase()?.takeIf { it.isNotBlank() },
                 runtimeMinutes = d.runtime?.takeIf { it > 0 },
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
@@ -1132,7 +1136,14 @@ class CatalogRepositoryImpl @Inject constructor(
     private suspend fun torrentioStreams(p: SourceProvider, item: CatalogItem, type: String, streamId: String): List<StreamSource> {
         val debrid = settings.debridService.first()
         val base = checkNotNull(p.baseUrl)
-        val language = if (settings.spanishFirst.first()) "language=spanish" else null
+        val sortPreference = settings.sourceSortConfig.firstOrNull()?.languagePreference
+            ?: SourceLanguagePreference.FOLLOW_PROFILE
+        val preferSpanish = when (sortPreference) {
+            SourceLanguagePreference.FOLLOW_PROFILE -> settings.spanishFirst.first()
+            SourceLanguagePreference.SPANISH_FIRST -> true
+            SourceLanguagePreference.ORIGINAL_FIRST -> false
+        }
+        val language = if (preferSpanish) "language=spanish" else null
         if (!debrid.viaTorrentio) {
             val streams = when {
                 p != SourceProvider.TORRENTIO -> torrentio.streamsAt("$base/stream/$type/$streamId.json")
@@ -1219,7 +1230,7 @@ class CatalogRepositoryImpl @Inject constructor(
             seeders = availability ?: parseSeeders(text),
             isCached = false,
             fileName = fileName,
-            languages = parseLanguages("$name\n$text"),
+            languages = parseLanguages("$name\n$text\n${fileName.orEmpty()}"),
             videoCodec = if (isAv1) VideoCodec.AV1 else null,
             audioCodecs = AudioCodec.parse("$name $text ${fileName.orEmpty()}"),
             softwareDecode = isAv1,
@@ -1246,6 +1257,9 @@ class CatalogRepositoryImpl @Inject constructor(
             } else {
                 j++
             }
+        }
+        if (CYRILLIC_SCRIPT.containsMatchIn(text) || RUSSIAN_RELEASE_SIGNAL.containsMatchIn(text)) {
+            result += "RU"
         }
         if (result.isEmpty() && text.contains("multi", ignoreCase = true)) result += "MULTI"
         return result.distinct()
@@ -1280,6 +1294,8 @@ class CatalogRepositoryImpl @Inject constructor(
         val SEEDERS_REGEX = Regex("👤\\s*(\\d+)")
         val UNSUPPORTED_CODEC = Regex("(?<![a-z0-9])(x266|vvc|h\\.?266)(?![a-z0-9])", RegexOption.IGNORE_CASE)
         val AV1_CODEC = Regex("(?<![a-z0-9])av1(?![a-z0-9])", RegexOption.IGNORE_CASE)
+        val CYRILLIC_SCRIPT = Regex("[\\u0400-\\u04FF]")
+        val RUSSIAN_RELEASE_SIGNAL = Regex("(?i)(rutracker|rutor|kinozal|nnmclub|megapeer|\\brus\\b|\\brussian\\b)")
         val FLAG_TO_LANGUAGE = mapOf(
             "ES" to "ES",
             "MX" to "LAT", "AR" to "LAT", "CO" to "LAT", "CL" to "LAT", "PE" to "LAT",

@@ -1,6 +1,7 @@
 package com.shieldstream.tv
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ fun AppNavHost(
     onExit: () -> Unit,
     watchNextRequest: StateFlow<WatchNextRequest?>,
     onWatchNextHandled: (WatchNextRequest) -> Unit,
+    registerReturnToProfiles: (((Boolean) -> Unit)?) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val gate: SetupGateViewModel = hiltViewModel()
@@ -71,6 +73,20 @@ fun AppNavHost(
     }
     val toMainFresh = {
         navController.navigate("main") { popUpTo(navController.graph.id) { inclusive = true } }
+    }
+
+    DisposableEffect(navController, holder) {
+        val callback: (Boolean) -> Unit = { screenOff ->
+            if (shouldReturnToProfiles(navController.currentDestination?.route, screenOff)) {
+                holder.clear()
+                navController.navigate("profiles") {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+        registerReturnToProfiles(callback)
+        onDispose { registerReturnToProfiles(null) }
     }
 
     NavHost(navController = navController, startDestination = start) {
@@ -271,5 +287,13 @@ fun AppNavHost(
 }
 
 private val WATCH_NEXT_INTERRUPT_ROUTES = setOf("details", "person/{personId}", "player", "settings")
+
+private val PROFILE_RETURN_EXEMPT_ROUTES = setOf("setup", "phone_setup", "profiles")
+private val CONTENT_RETURN_ROUTES = setOf("main", "details", "person/{personId}", "player")
+
+internal fun shouldReturnToProfiles(currentRoute: String?, screenOff: Boolean): Boolean {
+    if (currentRoute == null || currentRoute in PROFILE_RETURN_EXEMPT_ROUTES) return false
+    return screenOff || currentRoute in CONTENT_RETURN_ROUTES
+}
 
 private fun NavBackStackEntry.isVisible() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)

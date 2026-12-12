@@ -125,6 +125,7 @@ data class TmdbImagesDto(
 data class TmdbMovieDetailDto(
     val id: Int = 0,
     val original_title: String? = null,
+    val original_language: String? = null,
     val title: String = "",
     val overview: String = "",
     val poster_path: String? = null,

@@ -66,6 +66,7 @@
     <string name="player_no_sources_with_verified_spanish_audio_available">No hay fuentes con audio en español verificado para este perfil</string>
     <string name="player_this_source_has_no_spanish_audio">Esta fuente no trae audio en castellano</string>
     <string name="player_no_spanish_audio_trying_another_source">Sin audio en castellano: probando otra fuente</string>
+    <string name="player_foreign_audio_trying_another_source">Audio en otro idioma: probando otra fuente</string>
     <string name="player_the_addon_couldn_t_find_this_source">El addon no encontró el archivo de esta fuente.</string>
     <string name="player_that_source_doesn_t_have_the_episode">Esa fuente no tiene el episodio: probando otra</string>
     <string name="player_subtitle_offset_later">+%1$s s (más tarde)</string>

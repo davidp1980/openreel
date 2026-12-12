@@ -14,6 +14,7 @@ data class CatalogDetails(
     /** Recommended minimum age from TMDB certifications; 0 is all audiences, null unknown. */
     val minimumAge: Int? = null,
     val imdbRating: ImdbRating? = null,
+    val originalLanguage: String? = null,
 )
 
 data class CastMember(

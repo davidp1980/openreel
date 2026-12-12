@@ -9,6 +9,7 @@ import com.shieldstream.tv.model.SizePreference
 import com.shieldstream.tv.model.SourceLanguagePreference
 import com.shieldstream.tv.model.SourcePriorityCriterion
 import com.shieldstream.tv.model.SourceSortConfig
+import com.shieldstream.tv.model.SpanishAudio
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.VideoCodec
 
@@ -21,6 +22,7 @@ class PrioritizeSourcesUseCase {
         supportedAudioCodecs: Set<AudioCodec> = emptySet(),
         preferCached: Boolean = true,
         preferSpanish: Boolean = false,
+        originalLanguage: String? = null,
         hdrPreference: HdrPreference = HdrPreference.AUTOMATIC,
         sortConfig: SourceSortConfig = SourceSortConfig.DEFAULT,
     ): List<StreamSource> {
@@ -31,6 +33,7 @@ class PrioritizeSourcesUseCase {
                 supportedAudioCodecs = supportedAudioCodecs,
                 preferCached = preferCached,
                 preferSpanish = preferSpanish,
+                originalLanguage = originalLanguage,
                 hdrPreference = hdrPreference,
             )
         } else {
@@ -40,6 +43,7 @@ class PrioritizeSourcesUseCase {
                 supportedAudioCodecs = supportedAudioCodecs,
                 preferCached = preferCached,
                 preferSpanish = preferSpanish,
+                originalLanguage = originalLanguage,
                 hdrPreference = hdrPreference,
             )
         }
@@ -63,10 +67,12 @@ class PrioritizeSourcesUseCase {
         supportedAudioCodecs: Set<AudioCodec>,
         preferCached: Boolean,
         preferSpanish: Boolean,
+        originalLanguage: String?,
         hdrPreference: HdrPreference,
     ): Comparator<StreamSource> =
         compareByDescending<StreamSource> { hasSupportedAudio(it, supportedAudioCodecs) }
-            .thenByDescending { if (preferSpanish) it.spanishAudioScore else 0 }
+            .thenByDescending { !SpanishAudio.isForeignDubOnly(it, originalLanguage) }
+            .thenByDescending { if (preferSpanish) SpanishAudio.score(it, originalLanguage) else 0 }
             .thenByDescending { availabilityRank(it, preferCached) }
             .thenBy { it.softwareDecode }
             .thenByDescending { it.quality.rank }
@@ -80,13 +86,14 @@ class PrioritizeSourcesUseCase {
         supportedAudioCodecs: Set<AudioCodec>,
         preferCached: Boolean,
         preferSpanish: Boolean,
+        originalLanguage: String?,
         hdrPreference: HdrPreference,
     ): Comparator<StreamSource> {
         var comparator: Comparator<StreamSource> = compareByDescending { hasSupportedAudio(it, supportedAudioCodecs) }
         for (criterion in config.priorityOrder) {
             comparator = when (criterion) {
                 SourcePriorityCriterion.LANGUAGE -> comparator.thenByDescending {
-                    languageRank(it, config.languagePreference, preferSpanish)
+                    languageRank(it, config.languagePreference, preferSpanish, originalLanguage)
                 }
                 SourcePriorityCriterion.CACHED -> comparator.thenByDescending {
                     availabilityRank(it, preferCached)
@@ -115,14 +122,25 @@ class PrioritizeSourcesUseCase {
         source: StreamSource,
         preference: SourceLanguagePreference,
         profilePreferSpanish: Boolean,
+        originalLanguage: String? = null,
     ): Int = when (preference) {
-        SourceLanguagePreference.FOLLOW_PROFILE -> if (profilePreferSpanish) source.spanishAudioScore else 0
-        SourceLanguagePreference.SPANISH_FIRST -> source.spanishAudioScore
-        SourceLanguagePreference.ORIGINAL_FIRST -> when (source.spanishAudioScore) {
-            0 -> 3
-            4 -> 2
-            1 -> 1
-            else -> 0
+        SourceLanguagePreference.FOLLOW_PROFILE -> if (profilePreferSpanish) {
+            SpanishAudio.score(source, originalLanguage)
+        } else if (SpanishAudio.isForeignDubOnly(source, originalLanguage)) {
+            -2
+        } else {
+            0
+        }
+        SourceLanguagePreference.SPANISH_FIRST -> SpanishAudio.score(source, originalLanguage)
+        SourceLanguagePreference.ORIGINAL_FIRST -> if (SpanishAudio.isForeignDubOnly(source, originalLanguage)) {
+            -2
+        } else {
+            when (SpanishAudio.score(source, originalLanguage)) {
+                0 -> 3
+                4 -> 2
+                1 -> 1
+                else -> 0
+            }
         }
     }
 

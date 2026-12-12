@@ -6,6 +6,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import com.shieldstream.tv.domain.ResolveState
 import com.shieldstream.tv.domain.ResolveStreamUseCase
+import com.shieldstream.tv.model.SpanishAudio
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.Texts
@@ -33,6 +34,8 @@ internal class SourceFailoverController(
     private val texts: Texts,
     private val spanishOnly: Boolean,
     private val spanishFirst: Boolean,
+    private val originalLanguage: String? = null,
+    private val avoidForeignOnlyAudio: Boolean = false,
 ) {
     var queueIndex = 0
         private set
@@ -131,26 +134,46 @@ internal class SourceFailoverController(
     }
 
     fun checkSpanishAudio(playbackState: Int, tracks: Tracks): SourceFailoverAction {
-        if (spanishChecked || !spanishOnly) return SourceFailoverAction.Ignored
+        if (spanishChecked || (!spanishOnly && !avoidForeignOnlyAudio)) return SourceFailoverAction.Ignored
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
             .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g.getTrackFormat(it).language?.lowercase() } }
         if (audio.isEmpty() && playbackState != Player.STATE_READY) return SourceFailoverAction.Ignored
         spanishChecked = true
         val source = queue.getOrNull(queueIndex) ?: return SourceFailoverAction.Ignored
         val known = audio.filterNotNull().filter { it != "und" && it != "mul" }
-        val acceptUntagged = audio.isNotEmpty() && known.isEmpty() && source.spanishAudioScore >= 3
-        if (known.any { it == "es" || it.startsWith("es-") || it == "spa" } || acceptUntagged) {
-            return SourceFailoverAction.AudioAccepted
+        if (spanishOnly) {
+            val acceptUntagged = audio.isNotEmpty() && known.isEmpty() && source.spanishAudioScore >= 3
+            if (known.any { isSpanishAudioCode(it) } || acceptUntagged) {
+                return SourceFailoverAction.AudioAccepted
+            }
+            Log.i("PlayerVM", "Sin audio en castellano (${known.distinct()}): ${source.title.take(80)}")
+            val next = (queueIndex + 1 until queue.size).firstOrNull { queue[it].spanishAudioScore > 0 }
+            if (next == null || spanishSkips >= MAX_SPANISH_SKIPS) {
+                return SourceFailoverAction.FatalError(texts.get(StringsR.string.player_no_sources_with_verified_spanish_audio_available))
+            }
+            spanishSkips++
+            return SourceFailoverAction.SwitchSource(
+                next,
+                texts.get(StringsR.string.player_no_spanish_audio_trying_another_source),
+            )
         }
-        Log.i("PlayerVM", "Sin audio en castellano (${known.distinct()}): ${source.title.take(80)}")
-        val next = (queueIndex + 1 until queue.size).firstOrNull { queue[it].spanishAudioScore > 0 }
+        if (known.isEmpty() || known.any { isExpectedAudioLanguage(it, originalLanguage) }) {
+            return SourceFailoverAction.Ignored
+        }
+        Log.i("PlayerVM", "Audio en idioma inesperado (${known.distinct()}): ${source.title.take(80)}")
+        val next = (queueIndex + 1 until queue.size).firstOrNull { i ->
+            val candidate = queue[i]
+            !SpanishAudio.isForeignDubOnly(candidate, originalLanguage) &&
+                (!spanishFirst || SpanishAudio.score(candidate, originalLanguage) >= 0)
+        } ?: (queueIndex + 1 until queue.size).firstOrNull { !SpanishAudio.isForeignDubOnly(queue[it], originalLanguage) }
         if (next == null || spanishSkips >= MAX_SPANISH_SKIPS) {
-            return SourceFailoverAction.FatalError(texts.get(StringsR.string.player_no_sources_with_verified_spanish_audio_available))
+            return SourceFailoverAction.Ignored
         }
+        if (spanishFallback == null) spanishFallback = queueIndex
         spanishSkips++
         return SourceFailoverAction.SwitchSource(
             next,
-            texts.get(StringsR.string.player_no_spanish_audio_trying_another_source),
+            texts.get(StringsR.string.player_foreign_audio_trying_another_source),
         )
     }
 
@@ -191,4 +214,41 @@ internal class SourceFailoverController(
         const val SLATE_MAX_MS = 4 * 60_000L
         const val SLATE_MIN_BYTES = 150_000_000L
     }
+}
+
+private fun isSpanishAudioCode(code: String): Boolean =
+    code == "es" || code.startsWith("es-") || code == "spa"
+
+private fun isEnglishAudioCode(code: String): Boolean =
+    code == "en" || code.startsWith("en-") || code == "eng"
+
+internal fun isExpectedAudioLanguage(trackLanguage: String, originalLanguage: String?): Boolean {
+    val lang = trackLanguage.trim().lowercase()
+    if (lang.isBlank()) return true
+    if (isSpanishAudioCode(lang) || isEnglishAudioCode(lang)) return true
+    val orig = originalLanguage?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return false
+    return languageAliases(orig).any { alias -> lang == alias || lang.startsWith("$alias-") }
+}
+
+internal fun languageAliases(code: String): List<String> = when (code.trim().lowercase()) {
+    "es" -> listOf("es-ES", "es", "spa")
+    "en" -> listOf("en", "eng")
+    "ja" -> listOf("ja", "jpn")
+    "ko" -> listOf("ko", "kor")
+    "fr" -> listOf("fr", "fra", "fre")
+    "de" -> listOf("de", "deu", "ger")
+    "it" -> listOf("it", "ita")
+    "pt" -> listOf("pt", "por")
+    "ru" -> listOf("ru", "rus")
+    "zh" -> listOf("zh", "zho", "chi")
+    "hi" -> listOf("hi", "hin")
+    "ar" -> listOf("ar", "ara")
+    "tr" -> listOf("tr", "tur")
+    "pl" -> listOf("pl", "pol")
+    "nl" -> listOf("nl", "nld", "dut")
+    "sv" -> listOf("sv", "swe")
+    "da" -> listOf("da", "dan")
+    "no" -> listOf("no", "nor", "nob", "nno")
+    "fi" -> listOf("fi", "fin")
+    else -> listOf(code.trim().lowercase())
 }

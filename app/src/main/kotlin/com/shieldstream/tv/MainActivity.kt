@@ -1,9 +1,13 @@
 package com.shieldstream.tv
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,8 +61,24 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var imdbRatings: ImdbRatingRepository
 
+    private var returnToProfiles: ((screenOff: Boolean) -> Unit)? = null
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                returnToProfiles?.invoke(true)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         if (savedInstanceState == null) {
             watchNextRequest.value = parseWatchNextRequest(intent)
         }
@@ -92,6 +112,7 @@ class MainActivity : ComponentActivity() {
                                 watchNextRequest.value = null
                             }
                         },
+                        registerReturnToProfiles = { returnToProfiles = it },
                     )
                 }
             }
@@ -110,5 +131,17 @@ class MainActivity : ComponentActivity() {
         trakt.syncActive()
         updates.check(manual = false)
         lifecycleScope.launch { ithilUpdates.checkForUpdates() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            returnToProfiles?.invoke(false)
+        }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenOffReceiver)
+        super.onDestroy()
     }
 }

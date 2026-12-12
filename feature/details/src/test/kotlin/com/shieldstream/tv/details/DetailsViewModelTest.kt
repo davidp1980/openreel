@@ -49,6 +49,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -669,6 +670,118 @@ class DetailsViewModelTest {
         isCached = true,
         directUrl = "https://example.test/${episode.season}/${episode.number}",
     )
+
+    @Test
+    fun `shouldWaitForMoreSources waits for pending providers when Spanish is preferred and none arrived yet`() {
+        val englishOnly = listOf(
+            StreamSource(
+                id = "en-1",
+                title = "Movie.2023.1080p",
+                infoHash = "1".repeat(40),
+                fileIdx = null,
+                magnet = "",
+                quality = Quality.FHD_1080,
+                hdrType = HdrType.SDR,
+                sizeBytes = 1_000_000_000L,
+                seeders = 20,
+                isCached = true,
+                languages = listOf("EN"),
+            ),
+            StreamSource(
+                id = "en-2",
+                title = "Movie.2023.2160p",
+                infoHash = "2".repeat(40),
+                fileIdx = null,
+                magnet = "",
+                quality = Quality.UHD_2160,
+                hdrType = HdrType.SDR,
+                sizeBytes = 2_000_000_000L,
+                seeders = 20,
+                isCached = true,
+                languages = listOf("EN"),
+            ),
+            StreamSource(
+                id = "en-3",
+                title = "Movie.2023.720p",
+                infoHash = "3".repeat(40),
+                fileIdx = null,
+                magnet = "",
+                quality = Quality.HD_720,
+                hdrType = HdrType.SDR,
+                sizeBytes = 800_000_000L,
+                seeders = 10,
+                isCached = true,
+                languages = listOf("EN"),
+            ),
+        )
+
+        assertTrue(
+            shouldWaitForMoreSources(
+                eligible = englishOnly,
+                pending = setOf("Peerflix"),
+                preferSpanish = true,
+                requireCachedQuota = false,
+            ),
+        )
+        assertTrue(
+            shouldWaitForMoreSources(
+                eligible = englishOnly,
+                pending = setOf("Peerflix"),
+                preferSpanish = true,
+                requireCachedQuota = true,
+            ),
+        )
+        assertFalse(
+            shouldWaitForMoreSources(
+                eligible = englishOnly,
+                pending = setOf("Peerflix"),
+                preferSpanish = false,
+                requireCachedQuota = true,
+            ),
+        )
+        assertFalse(
+            shouldWaitForMoreSources(
+                eligible = englishOnly,
+                pending = emptySet(),
+                preferSpanish = true,
+                requireCachedQuota = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldWaitForMoreSources starts immediately on manual play once Spanish source is available`() {
+        val spanishSource = StreamSource(
+            id = "es-1",
+            title = "Pelicula.2023.Castellano.1080p",
+            infoHash = "4".repeat(40),
+            fileIdx = null,
+            magnet = "",
+            quality = Quality.FHD_1080,
+            hdrType = HdrType.SDR,
+            sizeBytes = 2_000_000_000L,
+            seeders = 15,
+            isCached = true,
+            languages = listOf("ES"),
+        )
+
+        assertFalse(
+            shouldWaitForMoreSources(
+                eligible = listOf(spanishSource),
+                pending = setOf("Comet"),
+                preferSpanish = true,
+                requireCachedQuota = false,
+            ),
+        )
+        assertTrue(
+            shouldWaitForMoreSources(
+                eligible = listOf(spanishSource),
+                pending = setOf("Comet"),
+                preferSpanish = true,
+                requireCachedQuota = true,
+            ),
+        )
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

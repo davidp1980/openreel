@@ -76,6 +76,15 @@ class SelectedContentHolder {
         lastLiveChannelKey = null
     }
 
+    fun clear() {
+        _details.value = null
+        _playback.value = null
+        _prefetch.value = null
+        nextRequested = null
+        pickedSourceFailure = null
+        lastLiveChannelKey = null
+    }
+
     fun playQueue(
         sources: List<StreamSource>,
         label: String,

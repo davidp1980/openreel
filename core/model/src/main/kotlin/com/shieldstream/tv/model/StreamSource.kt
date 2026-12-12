@@ -46,9 +46,41 @@ object SpanishAudio {
     private val latino = Regex("""(?i)(\blatino\b|\blat\b|\blatam\b|\blatin\b|\bes-419\b|\bes-mx\b|\bes-la\b|\besla\b|\besp-lat\b|\blat-eng\b|\bspa-lat\b|\bmx\b)""")
     private val voOrDual = Regex("""(?i)(\bdual\b|\bmulti\b|\bvo\b|\bvose\b|\bingl[eé]s\b|\beng(lish)?\b)""")
     private val subsOnly = Regex("""(?i)(\bvose\b|\bvos\b|\bsubs?\.?\s*(esp|spa|spanish)\b)""")
+    private val englishText = Regex("""(?i)(\bvo\b|\bvose\b|\bingl[eé]s\b|\beng(lish)?\b)""")
+    private val cyrillic = Regex("""[\u0400-\u04FF]""")
+    private val russianSignal = Regex("""(?i)(\brus\b|\brussian\b|\bmvo\b|\bavo\b|\bdvo\b|rutracker|rutor|kinozal|nnmclub|megapeer)""")
 
-    fun score(source: StreamSource): Int {
+    fun isForeignDubOnly(source: StreamSource, originalLanguage: String? = null): Boolean {
         val text = source.title + " " + source.fileName.orEmpty()
+        val orig = originalLanguage?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val flagEs = "ES" in source.languages
+        val flagEn = "EN" in source.languages
+        val hasCastellanoText = castellano.containsMatchIn(text)
+        val hasSpanishWord = spanishWord.containsMatchIn(text)
+        val hasRussian = "RU" in source.languages || cyrillic.containsMatchIn(text) || russianSignal.containsMatchIn(text)
+        val hasEnglish = flagEn || englishText.containsMatchIn(text)
+        val hasOriginal = orig != null && (
+            orig.uppercase() in source.languages ||
+                Regex("""(?i)\b${Regex.escape(orig)}\b""").containsMatchIn(text)
+            )
+
+        if (hasRussian && orig != "ru" && !hasCastellanoText && !hasSpanishWord && !hasEnglish && !hasOriginal) {
+            return true
+        }
+        if (orig != null && !hasCastellanoText && !hasSpanishWord && !flagEs && !hasEnglish && !hasOriginal) {
+            val nonOriginForeignFlags = source.languages.filter {
+                it != "MULTI" && it != "ES" && it != "LAT" && it != "EN" && !it.equals(orig, ignoreCase = true)
+            }
+            if (nonOriginForeignFlags.isNotEmpty() && nonOriginForeignFlags.size == source.languages.count { it != "MULTI" }) {
+                return true
+            }
+        }
+        return false
+    }
+
+    fun score(source: StreamSource, originalLanguage: String? = null): Int {
+        val text = source.title + " " + source.fileName.orEmpty()
+        val orig = originalLanguage?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
         val flagEs = "ES" in source.languages
         val flagLat = "LAT" in source.languages
         val hasExplicitCastellano = explicitCastellano.containsMatchIn(text)
@@ -56,9 +88,13 @@ object SpanishAudio {
         val isLatinoOnly = (hasLatinoText && !hasExplicitCastellano) || (flagLat && !hasExplicitCastellano && !flagEs)
         val hasCastellanoText = castellano.containsMatchIn(text)
         val hasSpanishWord = spanishWord.containsMatchIn(text)
+        val hasRussian = "RU" in source.languages || cyrillic.containsMatchIn(text) || russianSignal.containsMatchIn(text)
+        val russianSuspect = hasRussian && orig != "ru" && !hasCastellanoText && !hasSpanishWord
         val hasVoOrDual = voOrDual.containsMatchIn(text) || source.languages.any { it != "ES" && it != "LAT" && it != "MULTI" }
         return when {
             isLatinoOnly -> -1
+            isForeignDubOnly(source, originalLanguage) -> -2
+            russianSuspect -> 0
             subsOnly.containsMatchIn(text) && !hasCastellanoText && !hasSpanishWord && !flagEs -> 0
             (hasCastellanoText || (flagEs && source.languages.size <= 3)) && hasVoOrDual -> 4
             hasCastellanoText || (flagEs && source.languages.size <= 3) -> 3

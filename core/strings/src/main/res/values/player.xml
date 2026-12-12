@@ -66,6 +66,7 @@
     <string name="player_no_sources_with_verified_spanish_audio_available">No sources with verified Spanish audio available for this profile</string>
     <string name="player_this_source_has_no_spanish_audio">This source has no Spanish audio</string>
     <string name="player_no_spanish_audio_trying_another_source">No Spanish audio: trying another source</string>
+    <string name="player_foreign_audio_trying_another_source">Foreign dub audio: trying another source</string>
     <string name="player_the_addon_couldn_t_find_this_source">The addon couldn\'t find this source\'s file.</string>
     <string name="player_that_source_doesn_t_have_the_episode">That source doesn\'t have the episode: trying another</string>
     <string name="player_subtitle_offset_later">+%1$s s (later)</string>
