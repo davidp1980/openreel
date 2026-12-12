@@ -134,9 +134,10 @@ class OrangeWarEngineTest {
         )
         engine2P.players[0].score = 7
         engine2P.players[1].score = 12
-        // Advance 90s
+        // Advance 90s without random spawns altering scores or hearts
         repeat(3000) {
             if (engine2P.state == GameState.OVER) return@repeat
+            engine2P.falling.clear()
             engine2P.update(0.033f, FrameInput())
         }
         assertEquals(GameState.OVER, engine2P.state)
