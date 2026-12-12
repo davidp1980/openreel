@@ -11,6 +11,7 @@ import com.shieldstream.tv.domain.SourceProvider
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.Profile
+import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.network.api.TorrentioApi
 import com.shieldstream.tv.strings.Texts
@@ -37,6 +38,7 @@ class CatalogRepositoryStreamsTest {
         every { sourceProviders } returns MutableStateFlow(setOf(SourceProvider.TORRENTIO, SourceProvider.KNABEN))
         every { debridService } returns MutableStateFlow(DebridService.ALLDEBRID)
         every { spanishFirst } returns MutableStateFlow(false)
+        every { sourceSortConfig } returns MutableStateFlow(SourceSortConfig.DEFAULT)
     }
     private val store = mockk<TokenStore> {
         every { getSecret(any()) } answers {

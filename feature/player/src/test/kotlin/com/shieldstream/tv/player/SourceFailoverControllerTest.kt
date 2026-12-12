@@ -358,19 +358,19 @@ class SourceFailoverControllerTest {
     )
 
     private fun audioTracks(vararg languages: String, support: Int = C.FORMAT_HANDLED): Tracks {
-        val formats = languages.mapIndexed { idx, language ->
-            Format.Builder()
+        val groups = languages.mapIndexed { idx, language ->
+            val format = Format.Builder()
                 .setId("audio-$idx-$language")
                 .setLanguage(language)
                 .setSampleMimeType(MimeTypes.AUDIO_AAC)
                 .build()
-        }.toTypedArray()
-        val group = Tracks.Group(
-            TrackGroup("audio", *formats),
-            false,
-            IntArray(formats.size) { support },
-            BooleanArray(formats.size) { false },
-        )
-        return Tracks(listOf(group))
+            Tracks.Group(
+                TrackGroup("audio-$idx", format),
+                false,
+                intArrayOf(support),
+                booleanArrayOf(false),
+            )
+        }
+        return Tracks(groups)
     }
 }
