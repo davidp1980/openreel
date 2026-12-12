@@ -498,7 +498,7 @@ class OrangeWarEngine(
         for (b in booms) b.t += dt
         booms.removeAll { it.t >= 0.5f }
         for (p in pops) p.t += dt
-        pops.removeAll { p.t >= 0.9f }
+        pops.removeAll { it.t >= 0.9f }
     }
 
     private fun spawnOranges(dt: Float) {
