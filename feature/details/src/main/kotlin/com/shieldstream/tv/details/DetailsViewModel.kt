@@ -16,6 +16,7 @@ import com.shieldstream.tv.domain.NextEpisode
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.TrackMemoryRepository
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.TraktRatingTarget
 import kotlinx.coroutines.flow.first
@@ -28,10 +29,13 @@ import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.PlaybackMedia
 import com.shieldstream.tv.model.SourceExclusions
 import com.shieldstream.tv.model.SourceLanguagePreference
+import com.shieldstream.tv.model.SourceMemory
 import com.shieldstream.tv.model.SourceSimilarity
 import com.shieldstream.tv.model.SourceSortConfig
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.WatchProgress
+import com.shieldstream.tv.model.brokenKey
+import com.shieldstream.tv.model.isMarkedBroken
 import com.shieldstream.tv.strings.Texts
 import com.shieldstream.tv.strings.episodeCode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -96,6 +100,7 @@ sealed interface DetailsUiState {
         val spanishOnly: Boolean = false,
         val preferSpanishForStart: Boolean = false,
         val sourceExclusions: SourceExclusions = SourceExclusions(),
+        val brokenSources: Set<String> = emptySet(),
         val inMyList: Boolean = false,
         val following: Boolean = false,
         val ratings: TraktRatingsState = TraktRatingsState.Idle,
@@ -120,9 +125,13 @@ private fun DetailsUiState.Content.eligibleSources(
     sources: List<StreamSource>,
     includeExcluded: Boolean = false,
 ): List<StreamSource> = if (includeExcluded) {
-    sources
+    sources.filterNot { it.isMarkedBroken(brokenSources) }
 } else {
-    sources.filter { !sourceExclusions.excludes(it) && (!spanishOnly || it.advertisesSpanishAudio) }
+    sources.filter {
+        !it.isMarkedBroken(brokenSources) &&
+            !sourceExclusions.excludes(it) &&
+            (!spanishOnly || it.advertisesSpanishAudio)
+    }
 }
 
 @HiltViewModel
@@ -140,6 +149,7 @@ class DetailsViewModel @Inject constructor(
     profiles: ProfileRepository,
     private val texts: Texts,
     private val sourceProcessingDispatcher: SourceProcessingDispatcher,
+    private val trackMemory: TrackMemoryRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<DetailsUiState>(DetailsUiState.Loading)
@@ -175,6 +185,11 @@ class DetailsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settings.brokenSourceIds.collect { ids ->
+                updateContent { c -> c.copy(brokenSources = ids) }
+            }
+        }
+        viewModelScope.launch {
             holder.prefetch.collect { next ->
                 val c = content() ?: return@collect
                 if (next == null || !c.isSeries || next.showId != c.details.item.id) return@collect
@@ -197,6 +212,25 @@ class DetailsViewModel @Inject constructor(
     }
 
     fun isBlocked(source: StreamSource): Boolean = source.resolveUrl == null && realDebridRepository.isBlocked(source.infoHash)
+
+    fun markSourceBroken(source: StreamSource) {
+        val key = source.brokenKey()
+        viewModelScope.launch {
+            settings.markSourceBroken(key)
+            updateContent { c ->
+                val ready = c.sources as? SourcesState.Ready
+                c.copy(
+                    brokenSources = c.brokenSources + key,
+                    sources = if (ready != null) {
+                        ready.copy(sources = ready.sources.filterNot { it.brokenKey() == key })
+                    } else {
+                        c.sources
+                    },
+                    message = texts.get(StringsR.string.details_source_marked_broken),
+                )
+            }
+        }
+    }
 
     fun toggleMyList() {
         val item = content()?.details?.item ?: return
@@ -345,6 +379,7 @@ class DetailsViewModel @Inject constructor(
             val sourceSortConfig = settings.sourceSortConfig.firstOrNull() ?: SourceSortConfig.DEFAULT
             val preferSpanishForStart = effectivePreferSpanish(spanishFirst, sourceSortConfig)
             val sourceExclusions = settings.sourceExclusions.first()
+            val brokenSources = settings.brokenSourceIds.first()
             val ageBlocked = !AgeRatings.allows(ageLimit, details.minimumAge)
             if (request.playImmediately) {
                 updateContent {
@@ -356,6 +391,7 @@ class DetailsViewModel @Inject constructor(
                         spanishOnly = spanishOnly,
                         preferSpanishForStart = preferSpanishForStart,
                         sourceExclusions = sourceExclusions,
+                        brokenSources = brokenSources,
                         ageBlocked = ageBlocked,
                     )
                 }
@@ -368,6 +404,7 @@ class DetailsViewModel @Inject constructor(
                     spanishOnly = spanishOnly,
                     preferSpanishForStart = preferSpanishForStart,
                     sourceExclusions = sourceExclusions,
+                    brokenSources = brokenSources,
                     ageBlocked = ageBlocked,
                 )
             }
@@ -619,6 +656,7 @@ class DetailsViewModel @Inject constructor(
             val spanishFirst = settings.spanishFirst.first()
             val spanishOnly = settings.spanishOnlySources.first()
             val sourceExclusions = settings.sourceExclusions.first()
+            val brokenSources = settings.brokenSourceIds.first()
             val hdrPreference = settings.hdrPreference.first()
             val sourceSortConfig = settings.sourceSortConfig.firstOrNull() ?: SourceSortConfig.DEFAULT
             val preferSpanishForStart = effectivePreferSpanish(spanishFirst, sourceSortConfig)
@@ -634,6 +672,7 @@ class DetailsViewModel @Inject constructor(
                     spanishOnly = spanishOnly,
                     preferSpanishForStart = preferSpanishForStart,
                     sourceExclusions = sourceExclusions,
+                    brokenSources = brokenSources,
                 )
             }
             var rdCached: Set<String>? = null
@@ -712,10 +751,15 @@ class DetailsViewModel @Inject constructor(
         }
         val savedSourceId = if (useSavedSource) watchProgress.get(key)?.sourceId else null
         val savedIndex = sorted.indexOfFirst { it.id == savedSourceId }
-        val ordered = if (savedIndex > 0) {
-            listOf(sorted[savedIndex]) + sorted.filterIndexed { index, _ -> index != savedIndex }
-        } else {
-            sorted
+        val ordered = when {
+            savedIndex > 0 -> listOf(sorted[savedIndex]) + sorted.filterIndexed { index, _ -> index != savedIndex }
+            savedSourceId == null && c.isSeries -> {
+                val seriesKey = item.imdbId ?: "${item.type.name}:${item.title}"
+                SourceMemory.prefer(sorted, trackMemory.source(seriesKey)) { source ->
+                    source.isCached || source.directUrl != null || source.debrid == ITHIL_ALLDEBRID
+                }
+            }
+            else -> sorted
         }
         val queue = c.eligibleSources(ordered.drop(startIndex), includeExcluded)
             .distinctBy { it.infoHash.lowercase() }

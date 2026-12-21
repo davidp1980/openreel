@@ -66,7 +66,11 @@ internal sealed interface ReferenceReadResult {
 }
 
 internal interface EmbeddedReferenceReader {
-    suspend fun read(sourceUrl: String, positionMs: Long): ReferenceReadResult
+    suspend fun read(sourceUrl: String, positionMs: Long, maxCues: Int = DEFAULT_REFERENCE_CUES): ReferenceReadResult
+
+    companion object {
+        const val DEFAULT_REFERENCE_CUES = 20
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -121,7 +125,7 @@ private class DemuxMetrics(val positionMs: Long) {
 internal class Media3EmbeddedReferenceReader(
     private val dataSourceFactory: DataSource.Factory,
 ) : EmbeddedReferenceReader {
-    override suspend fun read(sourceUrl: String, positionMs: Long): ReferenceReadResult = withContext(Dispatchers.IO) {
+    override suspend fun read(sourceUrl: String, positionMs: Long, maxCues: Int): ReferenceReadResult = withContext(Dispatchers.IO) {
         val dataSource = CountingDataSource(dataSourceFactory.createDataSource())
         val parserFactory = DefaultSubtitleParserFactory()
         val extractors = listOf(
@@ -148,7 +152,7 @@ internal class Media3EmbeddedReferenceReader(
             Log.i(TAG, "DEMUX_START positionMs=$positionMs")
             val result = withTimeoutOrNull(DEMUX_TIMEOUT_MS) {
                 runInterruptible<ReferenceReadResult?> {
-                    demux(extractors, dataSource, sourceUrl, positionMs, metrics, startedAt)
+                    demux(extractors, dataSource, sourceUrl, positionMs, maxCues, metrics, startedAt)
                 }
             } ?: failure(ReferenceFailureReason.TIMEOUT, retryable = true)
             logResult(result)
@@ -171,6 +175,7 @@ internal class Media3EmbeddedReferenceReader(
         dataSource: CountingDataSource,
         sourceUrl: String,
         positionMs: Long,
+        maxCues: Int,
         metrics: DemuxMetrics,
         startedAt: Long,
     ): ReferenceReadResult {
@@ -182,7 +187,7 @@ internal class Media3EmbeddedReferenceReader(
         )
 
         var input = openInput(dataSource, sourceUrl, 0L)
-        val output = TimestampOutput(positionMs, metrics)
+        val output = TimestampOutput(positionMs, maxCues, metrics)
         val extractor = extractors.firstOrNull { candidate ->
             input.resetPeekPosition()
             val matches = runCatching { candidate.sniff(input) }.getOrDefault(false)
@@ -276,13 +281,14 @@ internal class Media3EmbeddedReferenceReader(
 
     private inner class TimestampOutput(
         private val positionMs: Long,
+        private val maxCues: Int,
         private val metrics: DemuxMetrics,
     ) : ExtractorOutput {
         private val tracks = mutableListOf<TimestampTrackOutput>()
         private var selected: TimestampTrackOutput? = null
         val starts: List<Long> get() = selected?.starts.orEmpty()
         val cues: List<CuesWithTiming> get() = selected?.cues.orEmpty()
-        val hasEnoughCues: Boolean get() = tracks.any { it.starts.size >= REFERENCE_CUES }
+        val hasEnoughCues: Boolean get() = tracks.any { it.starts.size >= maxCues }
         val hasReferenceTracks: Boolean get() = tracks.any { it.score != null }
         var seekMap: SeekMap? = null
         var tracksEnded = false
@@ -386,7 +392,6 @@ internal class Media3EmbeddedReferenceReader(
 
     private companion object {
         const val TAG = "SubSync"
-        const val REFERENCE_CUES = 20
         const val DEMUX_TIMEOUT_MS = 30_000L
         const val MAX_SEEKS = 200
     }

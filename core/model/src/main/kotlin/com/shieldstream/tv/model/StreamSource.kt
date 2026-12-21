@@ -39,6 +39,10 @@ data class StreamSource(
     val advertisesSpanishAudio: Boolean get() = spanishAudioScore >= 2
 }
 
+fun StreamSource.brokenKey(): String = infoHash.trim().lowercase().ifBlank { id }
+
+fun StreamSource.isMarkedBroken(brokenIds: Set<String>): Boolean = brokenKey() in brokenIds
+
 object SpanishAudio {
     private val explicitCastellano = Regex("""(?i)(\bcastellano\b|\bcast\b|\bes-es\b|\bespa[ñn]a\b)""")
     private val castellano = Regex("""(?i)(\bcastellano\b|espa[ñn]ol|\besp\b|\bspa\b|\bcast\b|\bes-es\b|\bespa[ñn]a\b)""")

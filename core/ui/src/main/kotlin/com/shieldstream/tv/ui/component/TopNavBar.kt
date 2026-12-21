@@ -110,6 +110,7 @@ fun TopNavBar(
     newEpisodeCount: Int = 0,
     tabs: List<NavTab> = NavTab.entries,
     onFocusChange: (Boolean) -> Unit = {},
+    onFocusTab: (NavTab) -> Unit = {},
 ) {
     val centerTabs = remember(tabs) { tabs.filterNot { it == NavTab.SEARCH } }
     val showSearch = NavTab.SEARCH in tabs
@@ -187,6 +188,7 @@ fun TopNavBar(
                         badgeCount = if (tab == NavTab.EPISODES) newEpisodeCount else 0,
                         onClick = { onSelect(tab) },
                         onDown = { onSelect(tab) },
+                        onFocused = { onFocusTab(tab) },
                         focusable = focusable,
                         modifier = if (tab == selected) Modifier.focusRequester(selectedRequester) else Modifier,
                     )
@@ -248,7 +250,10 @@ private fun TopNavProfileButton(
                 canFocus = focusable
                 down = contentRequester
             }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .tvClickable(onClick = onClick),
     ) {
         ProfileAvatar(
@@ -267,6 +272,7 @@ private fun TopNavTabPill(
     badgeCount: Int,
     onClick: () -> Unit,
     onDown: () -> Unit,
+    onFocused: () -> Unit = {},
     focusable: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -323,7 +329,10 @@ private fun TopNavTabPill(
                     false
                 }
             }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -401,7 +410,10 @@ private fun TopNavIconButton(
                     Modifier
                 },
             )
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .tvClickable(onClick = onClick),
     ) {
         Icon(

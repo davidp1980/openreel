@@ -11,6 +11,14 @@ interface TrackMemoryRepository {
 
     fun saveSubtitlesOff(mediaKey: String)
 
+    fun source(mediaKey: String): String? = null
+
+    fun saveSource(mediaKey: String, signature: String) {}
+
+    fun externalSubtitle(mediaKey: String): String? = null
+
+    fun saveExternalSubtitle(mediaKey: String, signature: String?) {}
+
     companion object {
         const val SUBTITLES_OFF = "off"
     }

@@ -377,12 +377,13 @@ class PlayerViewModelTest {
         val bitrateMeters = mutableListOf<VideoBitrateMeter?>()
         val audioProcessors = mutableListOf<AudioEnhancementProcessor?>()
         val media3Factory = mockk<Media3Factory>()
-        every { media3Factory.createPlayer(any(), any(), any()) } answers {
+        every { media3Factory.createPlayer(any(), any(), any(), any()) } answers {
             bitrateMeters += secondArg<VideoBitrateMeter?>()
             audioProcessors += thirdArg<AudioEnhancementProcessor?>()
             players.create()
         }
         every { media3Factory.dataSourceFactory } returns mockk()
+        every { media3Factory.context } returns mockk(relaxed = true)
         val playbackPolicies = mockk<PlaybackPolicyProvider> {
             every { automatic() } returns policy
             every { resolve(any(), any(), any()) } returns policy

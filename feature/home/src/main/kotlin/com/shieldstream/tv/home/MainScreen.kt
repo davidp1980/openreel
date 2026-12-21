@@ -143,6 +143,13 @@ fun MainScreen(
             enterContentTick++
         }
     }
+    val onFocusTab: (NavTab) -> Unit = { focused ->
+        if (focused in tabs && focused != tab) {
+            keepNavFocusOnTabChange = true
+            preferNavFocus = true
+            savedTab = focused
+        }
+    }
     val newEpisodeCount = (episodeState as? EpisodeCenterUiState.Content)?.newEpisodeCount ?: 0
     val onNavFocusChange: (Boolean) -> Unit = { focused ->
         if (navFocused && !focused) revealTopNav = false
@@ -244,6 +251,7 @@ fun MainScreen(
                         profileAvatar = profileAvatar,
                         onProfile = onSwitchProfile,
                         onFocusChange = onNavFocusChange,
+                        onFocusTab = onFocusTab,
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
                 }

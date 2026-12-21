@@ -97,6 +97,7 @@ import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.WatchProgress
+import com.shieldstream.tv.model.isMarkedBroken
 import com.shieldstream.tv.ui.component.ActionDockCard
 import com.shieldstream.tv.ui.component.ActionMenuDialog
 import com.shieldstream.tv.ui.component.ActionMenuItem
@@ -424,6 +425,7 @@ private fun DetailsContent(
                     viewModel.playSource(source)
                 },
                 isBlocked = viewModel::isBlocked,
+                onMarkBroken = viewModel::markSourceBroken,
             )
         }
         if (actionsOpen) {
@@ -1652,11 +1654,14 @@ private fun SourcesPanel(
     state: DetailsUiState.Content,
     onPick: (StreamSource) -> Unit,
     isBlocked: (StreamSource) -> Boolean,
+    onMarkBroken: (StreamSource) -> Unit,
 ) {
     val firstRequester = remember { FocusRequester() }
     val fallbackRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val allSources = (state.sources as? SourcesState.Ready)?.sources.orEmpty()
+        .filterNot { it.isMarkedBroken(state.brokenSources) }
+    var brokenCandidate by remember { mutableStateOf<StreamSource?>(null) }
     var showAll by remember { mutableStateOf(false) }
     val spanishOnly = state.spanishOnly
     val pending = (state.sources as? SourcesState.Ready)?.pending.orEmpty()
@@ -1828,6 +1833,12 @@ private fun SourcesPanel(
                         }
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = localizedStringResource(StringsR.string.details_hold_ok_to_mark_source_broken),
+                    color = Grey.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -1901,6 +1912,7 @@ private fun SourcesPanel(
                                 source = source,
                                 blocked = isBlocked(source),
                                 onClick = { onPick(source) },
+                                onLongClick = { brokenCandidate = source },
                                 modifier = if (index == 0) Modifier.focusRequester(firstRequester) else Modifier,
                             )
                         }
@@ -1922,6 +1934,29 @@ private fun SourcesPanel(
                 }
             }
         }
+    }
+    brokenCandidate?.let { source ->
+        ActionMenuDialog(
+            title = source.title,
+            onDismiss = { brokenCandidate = null },
+            scrimAlpha = 0.88f,
+            consumeOpeningKeyRelease = true,
+            actions = listOf(
+                ActionMenuItem(
+                    text = localizedStringResource(StringsR.string.details_cancel),
+                    icon = LineIcons.Close,
+                    onClick = { brokenCandidate = null },
+                ),
+                ActionMenuItem(
+                    text = localizedStringResource(StringsR.string.details_mark_source_broken),
+                    icon = LineIcons.Close,
+                    onClick = {
+                        onMarkBroken(source)
+                        brokenCandidate = null
+                    },
+                ),
+            ),
+        )
     }
 }
 
@@ -1959,7 +1994,13 @@ private fun SourcePanelChip(text: String, highlighted: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun SourceRow(source: StreamSource, blocked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SourceRow(
+    source: StreamSource,
+    blocked: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
@@ -1967,7 +2008,7 @@ private fun SourceRow(source: StreamSource, blocked: Boolean, onClick: () -> Uni
             .onFocusChanged { focused = it.isFocused }
             .clip(AppShapes.Control)
             .background(if (focused) Color.White else Color.White.copy(alpha = 0.06f))
-            .tvClickable(onClick = onClick)
+            .tvClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

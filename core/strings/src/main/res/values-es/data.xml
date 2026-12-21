@@ -103,6 +103,7 @@
     <string name="data_test_sources">Conectado · %1$d fuentes de prueba</string>
     <string name="data_addons_test_sources">%1$d de %2$d addons · %3$d fuentes de prueba</string>
     <string name="data_subdl_http_error">SubDL respondió con error %1$d</string>
+    <string name="data_opensubtitles_http_error">OpenSubtitles.com respondió con error %1$d</string>
     <string name="data_service_http_error">El servicio respondió con error %1$d</string>
     <string name="data_subscription_expired">La suscripción de %1$s ha caducado o no es válida.</string>
     <string name="data_invalid_service_key">Clave de %1$s no válida. Revísala en Ajustes.</string>

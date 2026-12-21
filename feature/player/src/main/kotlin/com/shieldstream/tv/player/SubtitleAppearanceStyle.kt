@@ -1,9 +1,12 @@
 package com.shieldstream.tv.player
 
 import android.graphics.Color
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitleColor
@@ -29,6 +32,26 @@ internal fun SubtitleView.applySubtitleAppearance(appearance: SubtitleAppearance
     setBottomPaddingFraction(normalized.verticalPositionPercent / 100f)
     setApplyEmbeddedStyles(normalized.applyEmbeddedStyles)
     setApplyEmbeddedFontSizes(false)
+}
+
+/**
+ * Media3 draws subtitles inside the video frame by default, so widescreen movies never push them
+ * into the black bars. When [fullScreen] is true, reparents [PlayerView.subtitleView] to the root
+ * frame so subtitles can sit inside the letterbox area.
+ */
+@OptIn(UnstableApi::class)
+internal fun PlayerView.placeSubtitles(fullScreen: Boolean) {
+    val subtitles = subtitleView ?: return
+    val contentFrame = findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_content_frame) ?: return
+    val target: ViewGroup = if (fullScreen) this else contentFrame
+    if (subtitles.parent === target) return
+    (subtitles.parent as? ViewGroup)?.removeView(subtitles)
+    val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    if (fullScreen) {
+        addView(subtitles, indexOfChild(contentFrame) + 1, params)
+    } else {
+        contentFrame.addView(subtitles, params)
+    }
 }
 
 private const val BASE_SUBTITLE_SIZE_FRACTION = 0.0533f

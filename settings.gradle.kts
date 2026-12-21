@@ -17,6 +17,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Scoped solely to WebRTC VAD for audio-based subtitle synchronization.
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.gkonovalov.android-vad") }
+        }
     }
 }
 

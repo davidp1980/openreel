@@ -126,6 +126,14 @@ internal fun LiveSubtitleEditor(
                 onShift = { d -> onChange(a.copy(outlineColor = cycleOption(a.outlineColor, SubtitleAppearance.outlineColors, d))) },
             )
             EditorControlRow(
+                title = localizedStringResource(StringsR.string.player_subtitle_zone),
+                value = localizedStringResource(
+                    if (a.screenEdge) StringsR.string.player_subtitle_zone_full_screen
+                    else StringsR.string.player_subtitle_zone_image,
+                ),
+                onShift = { onChange(a.copy(screenEdge = !a.screenEdge)) },
+            )
+            EditorControlRow(
                 title = localizedStringResource(StringsR.string.subtitle_embedded_style),
                 value = localizedStringResource(
                     if (a.applyEmbeddedStyles) StringsR.string.subtitle_style_original else StringsR.string.subtitle_style_custom,

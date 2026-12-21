@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
@@ -17,6 +18,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -37,18 +39,23 @@ import com.shieldstream.tv.domain.TrackMemoryRepository
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.media.AudioEnhancementProcessor
 import com.shieldstream.tv.media.AudioFormatInspector
+import com.shieldstream.tv.media.AudioOutputSwitch
+import com.shieldstream.tv.media.EncodedAudio
 import com.shieldstream.tv.media.Media3Factory
 import com.shieldstream.tv.media.PlaybackPolicyProvider
 import com.shieldstream.tv.media.VideoFormatInspector
 import androidx.media3.common.PlaybackException
 import com.shieldstream.tv.model.AudioEnhancementMode
 import com.shieldstream.tv.model.ExternalSubtitle
+import com.shieldstream.tv.model.ExternalSubtitleMemory
 import com.shieldstream.tv.model.LiveChannelEntry
+import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.PlaybackAudioInfo
 import com.shieldstream.tv.model.PlaybackBitrate
 import com.shieldstream.tv.model.PlaybackFileName
 import com.shieldstream.tv.model.PlaybackVideoInfo
 import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.SourceMemory
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitlePreference
@@ -224,6 +231,85 @@ class PlayerViewModel @Inject constructor(
     private var nextUpDismissed = false
     private var wentNext = false
     private val autoNext: StateFlow<Boolean> = settings.autoNextEpisode.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    private val softwareAudioDecoding: StateFlow<Boolean> =
+        settings.softwareAudioDecoding.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val autoSoftwareAudio: StateFlow<Boolean> =
+        settings.autoSoftwareAudio.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    private var softwareAudioFallback = false
+    private var audioOutput = AudioOutputSwitch()
+    private var forcePcmAudio = false
+    private var audioSwitchJob: Job? = null
+
+    private val _playbackSpeed = MutableStateFlow(1f)
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    fun cyclePlaybackSpeed() {
+        val next = PLAYBACK_SPEEDS[(PLAYBACK_SPEEDS.indexOf(_playbackSpeed.value) + 1) % PLAYBACK_SPEEDS.size]
+        _playbackSpeed.value = next
+        val player = _player.value ?: return
+        player.setPlaybackSpeed(next)
+        maybeSwitchAudioModeForSpeed(player)
+    }
+
+    private fun maybeSwitchAudioModeForSpeed(player: ExoPlayer) {
+        val wantsPcm = _playbackSpeed.value != 1f
+        if (wantsPcm == forcePcmAudio) return
+        val audioMime = player.audioFormat?.sampleMimeType ?: player.currentTracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+            ?.let { group ->
+                (0 until group.length).firstOrNull(group::isTrackSelected)?.let { group.getTrackFormat(it).sampleMimeType }
+            }
+        if (!EncodedAudio.isPassthroughCapable(audioMime)) return
+        if (wantsPcm) _notice.value = texts.get(StringsR.string.player_speed_stereo_notice)
+        switchAudioOutput(player, wantsPcm)
+    }
+
+    private fun switchAudioOutput(player: ExoPlayer, pcm: Boolean) {
+        forcePcmAudio = pcm
+        audioOutput.pcmOnly = pcm
+        audioSwitchJob?.cancel()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+            .build()
+        audioSwitchJob = viewModelScope.launch {
+            delay(AUDIO_SWITCH_GAP_MS)
+            if (_player.value !== player) return@launch
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .build()
+        }
+    }
+
+    private val _sleepTimerFinished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val sleepTimerFinished: SharedFlow<Unit> = _sleepTimerFinished.asSharedFlow()
+
+    private val sleepTimerControl = SleepTimerController(viewModelScope) {
+        _player.value?.pause()
+        _notice.value = texts.get(StringsR.string.player_sleep_timer_paused)
+        _sleepTimerFinished.tryEmit(Unit)
+    }
+    val sleepTimer: StateFlow<SleepTimer> = sleepTimerControl.timer
+    val sleepTimerRemainingMinutes: StateFlow<Int?> = sleepTimerControl.remainingMinutes
+
+    fun cycleSleepTimer() = sleepTimerControl.cycle()
+
+    private fun isAudioFailure(error: PlaybackException): Boolean {
+        val audioCode = error.errorCode in setOf(
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+        )
+        val decoderCode = error.errorCode in setOf(
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        )
+        val audioRenderer = (error as? ExoPlaybackException)?.let {
+            it.type == ExoPlaybackException.TYPE_RENDERER && it.rendererFormat?.sampleMimeType?.startsWith("audio/") == true
+        } == true
+        return audioCode || (decoderCode && audioRenderer)
+    }
 
     // --- Castellano de verdad ---------------------------------------------------------------------------
     private val spanishOnly = !isLive && profiles.active.value.spanishOnlySources
@@ -294,7 +380,13 @@ class PlayerViewModel @Inject constructor(
         subtitlesOff = {
             trackMemoryKey?.let(trackMemory::subtitle) == TrackMemoryRepository.SUBTITLES_OFF
         },
+        rememberedExternal = { seriesMemoryKey()?.let(trackMemory::externalSubtitle) },
+        speechReader = PlayerSpeechReader(media3Factory.context, media3Factory.dataSourceFactory),
+        videoHash = { url -> OpenSubtitlesHash.read(media3Factory.dataSourceFactory, url) },
     )
+
+    private fun seriesMemoryKey(): String? =
+        trackMemoryKey?.takeIf { !isLive && mediaSnapshot?.type == MediaType.TV }
     val externalSubs: StateFlow<ExternalSubsState> = subtitleCoordinator.externalSubs
     val activeExternal: StateFlow<ActiveExternalSubtitle?> = subtitleCoordinator.activeExternal
     val subtitleTiming: StateFlow<SubtitleTiming> = subtitleCoordinator.subtitleTiming
@@ -471,6 +563,10 @@ class PlayerViewModel @Inject constructor(
         _fileName.value = resolvedFileName
         currentSource = source
         currentSourceId = source.id
+        softwareAudioFallback = false
+        if (!isLive && mediaSnapshot?.type == MediaType.TV && !source.id.startsWith("LOCAL:")) {
+            trackMemoryKey?.let { trackMemory.saveSource(it, SourceMemory.signature(source)) }
+        }
         trackSelectionToRestore = null // Es otra fuente: las pistas de la anterior no aplican.
         castellanoAudioChecked = false
         if (isLive) {
@@ -500,11 +596,17 @@ class PlayerViewModel @Inject constructor(
 
     fun rememberSubtitleLanguage(language: String?) {
         val key = trackMemoryKey ?: return
-        if (!language.isNullOrBlank()) trackMemory.saveSubtitle(key, language)
+        if (!language.isNullOrBlank()) {
+            trackMemory.saveSubtitle(key, language)
+            trackMemory.saveExternalSubtitle(key, null)
+        }
     }
 
     fun rememberSubtitlesOff() {
-        trackMemoryKey?.let(trackMemory::saveSubtitlesOff)
+        trackMemoryKey?.let {
+            trackMemory.saveSubtitlesOff(it)
+            trackMemory.saveExternalSubtitle(it, null)
+        }
     }
 
     fun clearNotice() {
@@ -517,7 +619,7 @@ class PlayerViewModel @Inject constructor(
     fun searchExternalSubtitles(language: String) = subtitleCoordinator.search(language)
 
     fun downloadExternalSubtitle(item: ExternalSubtitle) {
-        rememberSubtitleLanguage(item.language)
+        seriesMemoryKey()?.let { trackMemory.saveExternalSubtitle(it, ExternalSubtitleMemory.signature(item)) }
         subtitleCoordinator.download(item)
     }
 
@@ -543,6 +645,7 @@ class PlayerViewModel @Inject constructor(
         licenseUrl: String? = null,
     ): MediaItem = MediaItem.Builder()
         .setUri(url)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(_title.value.ifBlank { null }).build())
         .apply {
             if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
             if (!licenseUrl.isNullOrBlank()) {
@@ -907,7 +1010,13 @@ class PlayerViewModel @Inject constructor(
         if (!playbackVisible || generation != playerGeneration) return
         val bitrateMeter = VideoBitrateMeter()
         val audioEnhancement = AudioEnhancementProcessor(_audioEnhancement.value)
-        val player = media3Factory.createPlayer(policy, bitrateMeter, audioEnhancement)
+        forcePcmAudio = !isLive && _playbackSpeed.value != 1f
+        audioSwitchJob?.cancel()
+        audioOutput = AudioOutputSwitch(
+            pcmOnly = forcePcmAudio,
+            preferSoftwareDecoder = softwareAudioDecoding.value || softwareAudioFallback,
+        )
+        val player = media3Factory.createPlayer(policy, bitrateMeter, audioEnhancement, audioOutput)
         trace("player_created")
         if (matchContentFrameRate) {
             // PlayerScreen coordinates non-seamless Activity and surface display-mode changes.
@@ -1027,7 +1136,11 @@ class PlayerViewModel @Inject constructor(
                     if (playbackState == Player.STATE_ENDED && !isLive) {
                         markCurrentFinished()
                         scrobble(ScrobbleAction.STOP, fraction = 1f)
-                        if (!nextUpDismissed && autoNext.value) playNextNow()
+                        if (sleepTimerControl.endsWithEpisode) {
+                            sleepTimerControl.finish()
+                        } else if (!nextUpDismissed && autoNext.value) {
+                            playNextNow()
+                        }
                     }
                 }
 
@@ -1039,6 +1152,17 @@ class PlayerViewModel @Inject constructor(
                         player.seekToDefaultPosition()
                         player.prepare()
                         player.playWhenReady = true
+                        return
+                    }
+                    val activeUrl = resolvedUrl ?: player.currentMediaItem?.localConfiguration?.uri?.toString()
+                    if (autoSoftwareAudio.value && !softwareAudioFallback && !softwareAudioDecoding.value &&
+                        activeUrl != null && isAudioFailure(error)
+                    ) {
+                        softwareAudioFallback = true
+                        _notice.value = texts.get(StringsR.string.player_audio_software_fallback)
+                        resumePositionMs = if (isLive) C.TIME_UNSET else player.currentPosition
+                        trackSelectionToRestore = player.trackSelectionParameters
+                        launchPlayer(activeUrl, resumePositionMs)
                         return
                     }
                     val isDrmError = error.errorCode in
@@ -1099,6 +1223,11 @@ class PlayerViewModel @Inject constructor(
                     applyRememberedAudio(player, tracks)
                     if (!isLive && checkPlayableAudio(player, tracks)) return
                     checkSpanishAudio(player, tracks)
+                    if (!isLive && _playbackSpeed.value != 1f) {
+                        viewModelScope.launch {
+                            if (_player.value === player) maybeSwitchAudioModeForSpeed(player)
+                        }
+                    }
                 }
 
             },
@@ -1110,6 +1239,7 @@ class PlayerViewModel @Inject constructor(
         } else {
             player.setMediaItem(mediaItem, startPositionMs)
         }
+        if (!isLive && _playbackSpeed.value != 1f) player.setPlaybackSpeed(_playbackSpeed.value)
         sourceFailover.onPlayerCreated()
         activeBitrateMeter = bitrateMeter
         replaceActivePlayer(player)
@@ -1165,6 +1295,8 @@ class PlayerViewModel @Inject constructor(
 
     override fun onCleared() {
         playbackVisible = false
+        sleepTimerControl.cancel()
+        audioSwitchJob?.cancel()
         zapJob?.cancel()
         zapJob = null
         resolveJob?.cancel()
@@ -1189,6 +1321,8 @@ class PlayerViewModel @Inject constructor(
         const val CATALOG_REFRESH_DELAY_MS = 30_000L
         const val ZAP_DEBOUNCE_MS = 300L
         const val MAX_PLAYBACK_RETRIES = 2
+        const val AUDIO_SWITCH_GAP_MS = 120L
+        val PLAYBACK_SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
         val CASTELLANO_TRACK_REGEX = Regex("""(?i)(\bcastellano\b|\beuropean\b|\bspain\b|\bespa[ñn]a\b|\biberia\b|\bes-es\b)""")
         val LATINO_TRACK_REGEX = Regex("""(?i)(\blatino\b|\blatin\b|\blatam\b|\bm[eé]xico\b|\bes-419\b|\bes-mx\b)""")
         val LATINO_LANG_CODES = setOf("es-419", "es-mx", "es-ar", "es-co", "es-cl", "es-pe", "es-ve", "es-us")

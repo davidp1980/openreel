@@ -463,8 +463,9 @@ class PlayerViewModelLiveTest {
         val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
         val dataSourceFactory = mockk<DataSource.Factory>(relaxed = true)
         val media3Factory = mockk<Media3Factory>()
-        every { media3Factory.createPlayer(any(), any(), any()) } answers { players.create() }
+        every { media3Factory.createPlayer(any(), any(), any(), any()) } answers { players.create() }
         every { media3Factory.dataSourceFactory } returns dataSourceFactory
+        every { media3Factory.context } returns mockk(relaxed = true)
         val playbackPolicies = mockk<PlaybackPolicyProvider> {
             every { automatic() } returns policy
             every { resolve(any(), any(), any()) } returns policy

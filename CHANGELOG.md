@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.80] - 2026-12-21
+
+### Added
+
+- **Instant top-bar section switching with D-pad arrows (`TopNavBar`, `MainScreen`):** moving horizontally across the center section pills (*Home*, *Movies*, *TV*, *Documentaries*, *Live*, *Episodes*, *Calendar*, *My List*, *Minigames*) switches sections immediately without requiring OK, while keeping Search and Settings click/Down-activated and preserving OK/Down to enter content.
+- **FFmpeg software audio decoding with automatic fallback (`core:media`, `PlayerViewModel`, `SettingsScreen`):** bundled `org.jellyfin.media3:media3-ffmpeg-decoder` for DTS, TrueHD, and Dolby decoding to PCM, added **Software audio decoding (FFmpeg)** and **Auto software audio on error** toggles in Settings, and automatically retries on FFmpeg at the same playback position if the device audio decoder fails.
+- **Playback speed, sleep timer, and `MediaSession` (`PlayerViewModel`, `PlayerTracks`, `PlayerScreen`, `SleepTimerController`, `AppNavHost`):**
+  - Cycle playback speed (`1×`, `1.25×`, `1.5×`, `2×`, `0.75×`) from the in-player Tracks panel, switching compressed passthrough audio tracks to PCM automatically while away from `1×`.
+  - Add sleep timer (`Off`, `15 / 30 / 45 / 60 / 90 min`, `End of episode`) pausing playback and returning to Home when finished.
+  - Expose an Android `MediaSession` so system controls, HDMI-CEC/Bluetooth remotes, and TV integrations see and control playback.
+- **Next-generation external subtitles (`OpenSubtitlesComProvider`, `OpenSubtitlesHash`, `PlayerSpeechReader`, `SubtitleCoordinator`, `SubtitleAppearanceStyle`):**
+  - Added official **OpenSubtitles.com** API support (optional API key in Settings / phone config) with **file-hash matching** (`moviehash` / Stremio `videoHash`) so exact-file subtitles attach immediately as already in sync without running synchronization.
+  - Show downloaded external subtitles immediately and run synchronization in the background (with a 40 s budget), falling back to **WebRTC VAD audio speech detection** when a video has no embedded text reference tracks.
+  - Added **Subtitle area** (`Image` / `Full screen`) to place subtitles inside widescreen black bars, `5 %` size steps, `±50 ms` fine sync steps, and per-series remembered external subtitles.
+  - Improved `SubDL` to query API v1 (up to 30 results) with v2 fallback, and retired the broken `Podnapisi` provider from active searches.
+- **Series source memory & broken sources (`SourceMemory`, `DetailsViewModel`, `DetailsScreen`, `SettingsRepositoryImpl`, `SettingsScreen`):**
+  - Remember the last working release group, quality, and provider per TV series so the next episode automatically prefers a matching cached/direct source.
+  - Hold OK on any source in the Details source picker to mark it as broken (hidden globally by hash for 60 days), with a **Broken sources** restore card in Settings.
+
 ## [1.0.79] - 2026-12-12
 
 ### Added

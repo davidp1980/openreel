@@ -15,6 +15,8 @@ data class SubtitleQuery(
     val media: PlaybackMedia,
     val language: String,
     val fileName: String?,
+    val videoHash: String? = null,
+    val videoSize: Long? = null,
 )
 
 data class ExternalSubtitle(
@@ -26,6 +28,8 @@ data class ExternalSubtitle(
     val hearingImpaired: Boolean,
     val downloadUrl: String,
     val matchScore: Float = 0f,
+    /** Matched by OpenSubtitles file hash: exact release match, already in sync. */
+    val hashMatch: Boolean = false,
 )
 
 data class SubtitleFile(

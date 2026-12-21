@@ -51,13 +51,13 @@ internal fun movieArchiveCandidate(names: List<String>, playingFileName: String?
 class SubtitleRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val http: SubtitleHttp,
+    openSubtitlesCom: OpenSubtitlesComProvider,
     openSubtitles: OpenSubtitlesProvider,
-    podnapisi: PodnapisiProvider,
     subDl: SubDlProvider,
     private val texts: Texts,
 ) : SubtitleRepository {
 
-    private val providers: List<SubtitleProvider> = listOf(openSubtitles, podnapisi, subDl)
+    private val providers: List<SubtitleProvider> = listOf(openSubtitlesCom, openSubtitles, subDl)
 
     override suspend fun search(query: SubtitleQuery): List<ExternalSubtitle> = coroutineScope {
         providers
@@ -84,7 +84,8 @@ class SubtitleRepositoryImpl @Inject constructor(
             }
             .distinctBy { it.provider to it.id }
             .sortedWith(
-                compareBy<ExternalSubtitle> { hasPartMismatch(it.release, query.fileName) }
+                compareByDescending<ExternalSubtitle> { it.hashMatch }
+                    .thenBy { hasPartMismatch(it.release, query.fileName) }
                     .thenByDescending { it.matchScore }
                     .thenBy { it.hearingImpaired },
             )
@@ -92,8 +93,10 @@ class SubtitleRepositoryImpl @Inject constructor(
 
     override suspend fun download(subtitle: ExternalSubtitle, query: SubtitleQuery): SubtitleFile =
         withContext(Dispatchers.IO) {
+            val url = providers.firstOrNull { it.name == subtitle.provider }?.downloadUrl(subtitle)
+                ?: subtitle.downloadUrl
             val request = Request.Builder()
-                .url(subtitle.downloadUrl)
+                .url(url)
                 .header("User-Agent", USER_AGENT)
                 .build()
             val raw = http.client.newCall(request).execute().use { response ->

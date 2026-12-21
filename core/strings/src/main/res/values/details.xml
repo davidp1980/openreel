@@ -88,4 +88,7 @@
     <string name="details_read_more">Read more</string>
     <string name="details_close">Close</string>
     <string name="details_overview_scroll_hint">▲ ▼ Scroll · Back to close</string>
+    <string name="details_hold_ok_to_mark_source_broken">Hold OK on a source to mark it as broken</string>
+    <string name="details_mark_source_broken">Mark source as broken</string>
+    <string name="details_source_marked_broken">Source hidden for 60 days. Restore it in Settings › Broken sources.</string>
 </resources>

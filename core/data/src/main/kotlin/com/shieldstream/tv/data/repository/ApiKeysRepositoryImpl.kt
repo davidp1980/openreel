@@ -72,6 +72,7 @@ class ApiKeysRepositoryImpl @Inject constructor(
                     }
                 }
                 ApiService.SUBDL -> checkSubDl(key)
+                ApiService.OPENSUBTITLES -> checkOpenSubtitles(key)
                 ApiService.AIOSTREAMS -> checkAioStreams(key)
                 ApiService.ALLDEBRID -> checkAllDebrid(key)
                 ApiService.TORBOX, ApiService.PREMIUMIZE,
@@ -151,6 +152,20 @@ class ApiKeysRepositoryImpl @Inject constructor(
             if (bases.size == 1) texts.get(StringsR.string.data_test_sources, total)
             else texts.get(StringsR.string.data_addons_test_sources, bases.size - failed, bases.size, total),
         )
+    }
+
+    private fun checkOpenSubtitles(key: String): KeyCheck {
+        val request = Request.Builder()
+            .url("https://api.opensubtitles.com/api/v1/subtitles?imdb_id=137523&languages=es")
+            .header("Api-Key", key)
+            .header("User-Agent", "OpenReel v1.0")
+            .header("Accept", "application/json")
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            if (response.code == 401 || response.code == 403) return KeyCheck.Invalid(texts.get(StringsR.string.data_invalid_key))
+            if (!response.isSuccessful) return KeyCheck.Invalid(texts.get(StringsR.string.data_opensubtitles_http_error, response.code))
+            return KeyCheck.Valid()
+        }
     }
 
     private fun checkSubDl(key: String): KeyCheck {

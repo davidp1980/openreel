@@ -70,6 +70,16 @@ interface SettingsRepository {
     val autoNextEpisode: Flow<Boolean>
     suspend fun setAutoNextEpisode(enabled: Boolean)
 
+    val softwareAudioDecoding: Flow<Boolean> get() = flowOf(false)
+    suspend fun setSoftwareAudioDecoding(enabled: Boolean) {}
+
+    val autoSoftwareAudio: Flow<Boolean> get() = flowOf(true)
+    suspend fun setAutoSoftwareAudio(enabled: Boolean) {}
+
+    val brokenSourceIds: Flow<Set<String>> get() = flowOf(emptySet())
+    suspend fun markSourceBroken(id: String) {}
+    suspend fun clearBrokenSources() {}
+
     val switchFromPickedSource: Flow<Boolean> get() = flowOf(true)
     suspend fun setSwitchFromPickedSource(enabled: Boolean) {}
 

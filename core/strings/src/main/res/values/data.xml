@@ -103,6 +103,7 @@
     <string name="data_test_sources">Connected · %1$d test sources</string>
     <string name="data_addons_test_sources">%1$d of %2$d addons · %3$d test sources</string>
     <string name="data_subdl_http_error">SubDL responded with error %1$d</string>
+    <string name="data_opensubtitles_http_error">OpenSubtitles.com responded with error %1$d</string>
     <string name="data_service_http_error">The service responded with error %1$d</string>
     <string name="data_subscription_expired">Your %1$s subscription has expired or isn\'t valid.</string>
     <string name="data_invalid_service_key">Invalid %1$s key. Check it in Settings.</string>

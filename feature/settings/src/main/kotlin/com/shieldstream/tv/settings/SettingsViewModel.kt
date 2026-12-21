@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -414,6 +415,28 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoNextEpisode(enabled: Boolean) {
         viewModelScope.launch { settings.setAutoNextEpisode(enabled) }
+    }
+
+    val softwareAudioDecoding: StateFlow<Boolean> = settings.softwareAudioDecoding
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setSoftwareAudioDecoding(enabled: Boolean) {
+        viewModelScope.launch { settings.setSoftwareAudioDecoding(enabled) }
+    }
+
+    val autoSoftwareAudio: StateFlow<Boolean> = settings.autoSoftwareAudio
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setAutoSoftwareAudio(enabled: Boolean) {
+        viewModelScope.launch { settings.setAutoSoftwareAudio(enabled) }
+    }
+
+    val brokenSourceCount: StateFlow<Int> = settings.brokenSourceIds
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    fun clearBrokenSources() {
+        viewModelScope.launch { settings.clearBrokenSources() }
     }
 
     fun setSeekThumbnails(enabled: Boolean) {

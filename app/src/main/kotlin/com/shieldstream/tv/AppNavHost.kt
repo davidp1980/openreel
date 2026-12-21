@@ -243,7 +243,12 @@ fun AppNavHost(
             )
         }
         composable("player") { entry ->
-            PlayerScreen(onBack = { if (entry.isVisible()) navController.popBackStack() })
+            PlayerScreen(
+                onBack = { if (entry.isVisible()) navController.popBackStack() },
+                onSleepTimerFinished = {
+                    if (entry.isVisible()) navController.popBackStack("main", inclusive = false)
+                },
+            )
         }
         composable("minigame/{gameId}") { entry ->
             val gameId = entry.arguments?.getString("gameId") ?: return@composable

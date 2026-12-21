@@ -88,4 +88,7 @@
     <string name="details_read_more">Leer más</string>
     <string name="details_close">Cerrar</string>
     <string name="details_overview_scroll_hint">▲ ▼ Desplazar · Atrás para cerrar</string>
+    <string name="details_hold_ok_to_mark_source_broken">Mantén OK en una fuente para marcarla como rota</string>
+    <string name="details_mark_source_broken">Marcar fuente como rota</string>
+    <string name="details_source_marked_broken">Fuente ocultada durante 60 días. Restáurala en Ajustes › Fuentes rotas.</string>
 </resources>

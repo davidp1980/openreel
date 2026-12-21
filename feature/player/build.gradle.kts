@@ -54,6 +54,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.media3.common)
+    implementation(libs.media3.session)
+    implementation(libs.vad.webrtc)
     implementation(libs.media3.transformer) // miniaturas al buscar (ExperimentalFrameExtractor)
     implementation(libs.media3.effect)
     implementation(libs.androidx.concurrent.futures)

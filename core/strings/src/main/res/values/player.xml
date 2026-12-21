@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_sync_subtitles">Sync subtitles</string>
-    <string name="player_0_1_s_1_s_ok_auto">◀ ▶  ±0.1 s     ▼ ▲  ±1 s     OK  auto-sync     Back  close</string>
+    <string name="player_0_1_s_1_s_ok_auto">◀ ▶  ±0.05 s     ▼ ▲  ±1 s     OK  auto-sync     Back  close</string>
     <string name="player_next_episode">Next episode</string>
     <string name="player_pause">Pause</string>
     <string name="player_play">Play</string>
@@ -26,7 +26,7 @@
     <string name="player_sdh">SDH</string>
     <string name="player_matches_your_release">matches your release</string>
     <string name="player_external_subtitles_6520c3">External subtitles ›</string>
-    <string name="player_search_opensubtitles_podnapisi_and_subdl">Search OpenSubtitles, Podnapisi and SubDL</string>
+    <string name="player_search_opensubtitles_podnapisi_and_subdl">Search OpenSubtitles and SubDL</string>
     <string name="player_this_file_has_no_english_subtitles_search">This file has no English subtitles: search for them here</string>
     <string name="player_off">Off</string>
     <string name="player_forced"> (forced)</string>
@@ -115,4 +115,18 @@
     <string name="player_audio_unsupported">unsupported</string>
     <string name="player_no_supported_audio_trying_another_source">No supported audio: trying another source</string>
     <string name="player_this_source_has_no_supported_audio">This source has no supported audio tracks</string>
+    <string name="player_same_file_in_sync">same file: in sync</string>
+    <string name="player_subtitles_same_file">Subtitles added (same file, in sync): %1$s</string>
+    <string name="player_finding_remembered_external_subtitle">Finding your remembered external subtitle…</string>
+    <string name="player_audio_software_fallback">Audio failed on the device decoder: switched to software decoding</string>
+    <string name="player_speed">Playback speed</string>
+    <string name="player_speed_stereo_notice">Playback speed uses stereo PCM audio</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_timer_off">Off</string>
+    <string name="player_sleep_timer_minutes">%1$d min</string>
+    <string name="player_sleep_timer_end_of_episode">End of episode</string>
+    <string name="player_sleep_timer_paused">Sleep timer finished: playback paused</string>
+    <string name="player_subtitle_zone">Subtitle area</string>
+    <string name="player_subtitle_zone_image">Image</string>
+    <string name="player_subtitle_zone_full_screen">Full screen</string>
 </resources>

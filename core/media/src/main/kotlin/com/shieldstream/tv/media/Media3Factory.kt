@@ -47,7 +47,7 @@ import android.media.MediaCodecInfo.CodecProfileLevel as AndroidProfileLevel
 @OptIn(UnstableApi::class)
 @Singleton
 class Media3Factory @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @ApplicationContext val context: Context,
     okHttpClient: OkHttpClient,
 ) {
     private val streamHttpClient: OkHttpClient = okHttpClient.newBuilder()
@@ -61,12 +61,13 @@ class Media3Factory @Inject constructor(
     val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpDataSourceFactory)
 
     fun createPlayer(policy: PlaybackPolicy): ExoPlayer =
-        createPlayer(policy, bitrateMeter = null, audioEnhancement = null)
+        createPlayer(policy, bitrateMeter = null, audioEnhancement = null, audioOutput = AudioOutputSwitch())
 
     fun createPlayer(
         policy: PlaybackPolicy,
         bitrateMeter: VideoBitrateMeter? = null,
         audioEnhancement: AudioEnhancementProcessor? = null,
+        audioOutput: AudioOutputSwitch = AudioOutputSwitch(),
     ): ExoPlayer {
         val codecSelector = MediaCodecSelector { mimeType, secure, tunneling ->
             val infos = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
@@ -77,8 +78,15 @@ class Media3Factory @Inject constructor(
             }
         }
 
-        val renderersFactory = ShieldRenderersFactory(context, bitrateMeter, audioEnhancement)
+        val renderersFactory = ShieldRenderersFactory(context, bitrateMeter, audioEnhancement, audioOutput)
             .setEnableDecoderFallback(true)
+            .setExtensionRendererMode(
+                if (audioOutput.preferSoftwareDecoder) {
+                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                } else {
+                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                },
+            )
             .setMediaCodecSelector(codecSelector)
 
         val trackSelector = DefaultTrackSelector(context).apply {
@@ -128,6 +136,7 @@ private class ShieldRenderersFactory(
     context: Context,
     private val bitrateMeter: VideoBitrateMeter?,
     private val audioEnhancement: AudioEnhancementProcessor?,
+    private val audioOutput: AudioOutputSwitch,
 ) : DefaultRenderersFactory(context) {
     private val localDecoderCache = ConcurrentHashMap<String, Boolean>()
 
@@ -138,23 +147,26 @@ private class ShieldRenderersFactory(
     ): AudioSink {
         val processors = if (audioEnhancement != null) arrayOf<AudioProcessor>(audioEnhancement) else emptyArray()
         val defaultSink = DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableFloatOutput(enableFloatOutput && audioEnhancement == null)
+            .setEnableAudioTrackPlaybackParams(enableAudioOutputPlaybackParameters)
             .setAudioProcessors(processors)
             .build()
-        if (audioEnhancement == null) return defaultSink
         return SmartPassthroughAudioSink(
             delegate = defaultSink,
-            preferPcm = { audioEnhancement.mode != AudioEnhancementMode.OFF },
+            forcePcm = { audioOutput.pcmOnly },
+            preferPcm = { audioEnhancement != null && audioEnhancement.mode != AudioEnhancementMode.OFF },
             hasLocalDecoder = ::hasLocalAudioDecoder,
         )
     }
 
-    private fun hasLocalAudioDecoder(mimeType: String): Boolean =
-        localDecoderCache.getOrPut(mimeType) {
+    private fun hasLocalAudioDecoder(mimeType: String): Boolean {
+        if (EncodedAudio.isPassthroughCapable(mimeType)) return true
+        return localDecoderCache.getOrPut(mimeType) {
             runCatching {
                 MediaCodecUtil.getDecoderInfos(mimeType, false, false).isNotEmpty()
             }.getOrDefault(false)
         }
+    }
 
     override fun buildVideoRenderers(
         context: Context,
@@ -268,4 +280,31 @@ internal fun VideoBitrateMeter.recordInputBuffer(buffer: DecoderInputBuffer) {
     if (buffer.isEndOfStream || buffer.timeUs == C.TIME_UNSET) return
     val size = buffer.data?.remaining() ?: 0
     if (size > 0) recordSample(buffer.timeUs, size)
+}
+
+/** Compressed audio formats that can be passed through over HDMI and need PCM decoding for speed changes. */
+@OptIn(UnstableApi::class)
+object EncodedAudio {
+    private val MIMES = setOf(
+        MimeTypes.AUDIO_AC3,
+        MimeTypes.AUDIO_E_AC3,
+        MimeTypes.AUDIO_E_AC3_JOC,
+        MimeTypes.AUDIO_AC4,
+        MimeTypes.AUDIO_DTS,
+        MimeTypes.AUDIO_DTS_HD,
+        MimeTypes.AUDIO_DTS_EXPRESS,
+        MimeTypes.AUDIO_DTS_X,
+        MimeTypes.AUDIO_TRUEHD,
+    )
+
+    fun isPassthroughCapable(mimeType: String?): Boolean = mimeType != null && mimeType in MIMES
+}
+
+/** Per-player audio output switch controlling PCM-only decoding (speed changes) and FFmpeg preference. */
+class AudioOutputSwitch(
+    pcmOnly: Boolean = false,
+    val preferSoftwareDecoder: Boolean = false,
+) {
+    @Volatile
+    var pcmOnly: Boolean = pcmOnly
 }

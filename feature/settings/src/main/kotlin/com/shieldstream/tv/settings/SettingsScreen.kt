@@ -486,6 +486,7 @@ private fun SettingsList(
                     )
                 }
             }
+            item { BrokenSourcesCard() }
             item { SectionTitle(localizedStringResource(StringsR.string.settings_home)) }
             item { ThemeCard() }
             item { HomeRowLimitCard() }
@@ -496,6 +497,8 @@ private fun SettingsList(
             item { LanguageCard(current = state.language, profileOverride = state.languageOverride, onApply = onLanguage) }
             item { SectionTitle(localizedStringResource(StringsR.string.settings_playback)) }
             item { AudioEnhancementCard(mode = audioEnhancement, onChange = onAudioEnhancement) }
+            item { SoftwareAudioDecodingCard() }
+            item { AutoSoftwareAudioCard() }
             item { MatchContentFrameRateCard(enabled = matchContentFrameRate, onChange = onMatchContentFrameRate) }
             item { ExperimentalSyncCard(enabled = state.experimentalSubtitleSync, onChange = onExperimentalSync) }
             item {
@@ -579,6 +582,20 @@ private fun SettingsList(
                             subtitleAppearance.copy(
                                 outlineColor = subtitleAppearance.outlineColor.shift(SubtitleAppearance.outlineColors, delta),
                             ),
+                        )
+                    },
+                )
+            }
+            item {
+                SubtitleAppearanceCard(
+                    title = localizedStringResource(StringsR.string.player_subtitle_zone),
+                    value = localizedStringResource(
+                        if (subtitleAppearance.screenEdge) StringsR.string.player_subtitle_zone_full_screen
+                        else StringsR.string.player_subtitle_zone_image,
+                    ),
+                    onShift = {
+                        onSubtitleAppearance(
+                            subtitleAppearance.copy(screenEdge = !subtitleAppearance.screenEdge),
                         )
                     },
                 )
@@ -825,6 +842,7 @@ private fun ServiceLogo(service: ApiService) {
         ApiService.OFFCLOUD -> "OC" to Color(0xFF1FA58E)
         ApiService.TMDB -> "TM" to Color(0xFF01B4E4)
         ApiService.SUBDL -> "SD" to Color(0xFFF08A24)
+        ApiService.OPENSUBTITLES -> "OS" to Color(0xFF3E8EDE)
         ApiService.AIOSTREAMS -> "+" to Color(0xFF8E5CF7)
     }
     Box(
@@ -1201,6 +1219,53 @@ private fun SwitchPickedSourceCard(viewModel: SettingsViewModel = hiltViewModel(
         enabled = enabled,
         onChange = viewModel::setSwitchFromPickedSource,
     )
+}
+
+@Composable
+private fun SoftwareAudioDecodingCard(viewModel: SettingsViewModel = hiltViewModel()) {
+    val enabled by viewModel.softwareAudioDecoding.collectAsStateWithLifecycle()
+    OnOffCard(
+        title = localizedStringResource(StringsR.string.settings_software_audio_decoding),
+        summary = localizedStringResource(StringsR.string.settings_software_audio_decoding_desc),
+        enabled = enabled,
+        onChange = viewModel::setSoftwareAudioDecoding,
+    )
+}
+
+@Composable
+private fun AutoSoftwareAudioCard(viewModel: SettingsViewModel = hiltViewModel()) {
+    val enabled by viewModel.autoSoftwareAudio.collectAsStateWithLifecycle()
+    OnOffCard(
+        title = localizedStringResource(StringsR.string.settings_auto_software_audio),
+        summary = localizedStringResource(StringsR.string.settings_auto_software_audio_desc),
+        enabled = enabled,
+        onChange = viewModel::setAutoSoftwareAudio,
+    )
+}
+
+@Composable
+private fun BrokenSourcesCard(viewModel: SettingsViewModel = hiltViewModel()) {
+    val count by viewModel.brokenSourceCount.collectAsStateWithLifecycle()
+    FocusCard(
+        onClick = { if (count > 0) viewModel.clearBrokenSources() },
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                localizedStringResource(StringsR.string.settings_broken_sources),
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+            )
+            Text(
+                if (count == 0) {
+                    localizedStringResource(StringsR.string.settings_broken_sources_empty)
+                } else {
+                    localizedStringResource(StringsR.string.settings_broken_sources_count, count)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Muted,
+            )
+        }
+    }
 }
 
 @Composable

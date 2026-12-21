@@ -20,6 +20,10 @@ enum class ApiService(
         url = "https://subdl.com/panel/api",
         required = false,
     ),
+    OPENSUBTITLES(
+        url = "https://www.opensubtitles.com/consumers",
+        required = false,
+    ),
     AIOSTREAMS(
         url = "https://aiostreams.elfhosted.com/stremio/configure",
         required = false,

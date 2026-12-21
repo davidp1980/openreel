@@ -7,6 +7,8 @@ data class SubtitleAppearance(
     val backgroundColor: SubtitleColor = SubtitleColor.TRANSPARENT,
     val outlineColor: SubtitleColor = SubtitleColor.BLACK,
     val applyEmbeddedStyles: Boolean = true,
+    /** true: position subtitles relative to the full screen (allows black-bar placement). */
+    val screenEdge: Boolean = false,
 ) {
     fun normalized(): SubtitleAppearance = copy(
         sizePercent = sizePercent.coerceIn(MIN_SIZE, MAX_SIZE) / SIZE_STEP * SIZE_STEP,
@@ -16,7 +18,7 @@ data class SubtitleAppearance(
     companion object {
         const val MIN_SIZE = 75
         const val MAX_SIZE = 200
-        const val SIZE_STEP = 25
+        const val SIZE_STEP = 5
         const val MIN_POSITION = 0
         const val MAX_POSITION = 40
         const val POSITION_STEP = 5

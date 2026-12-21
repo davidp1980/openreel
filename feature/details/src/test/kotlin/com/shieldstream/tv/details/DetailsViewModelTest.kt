@@ -643,6 +643,7 @@ class DetailsViewModelTest {
                 every { sourceSortConfig } returns flowOf(SourceSortConfig.DEFAULT)
                 every { deviceOptimization } returns flowOf(DeviceOptimization.AUTOMATIC)
                 every { this@mockk.switchFromPickedSource } returns flowOf(switchFromPickedSource)
+                every { brokenSourceIds } returns flowOf(emptySet())
             },
             trakt = trakt,
             myList = mockk<MyListRepository>(relaxed = true) {
@@ -655,6 +656,7 @@ class DetailsViewModelTest {
             profiles = mockk<ProfileRepository> { every { active } returns MutableStateFlow(profile) },
             texts = mockk<Texts>(relaxed = true),
             sourceProcessingDispatcher = SourceProcessingDispatcher(mainDispatcher.dispatcher),
+            trackMemory = mockk(relaxed = true),
         )
 
     private fun source(episode: Episode) = StreamSource(

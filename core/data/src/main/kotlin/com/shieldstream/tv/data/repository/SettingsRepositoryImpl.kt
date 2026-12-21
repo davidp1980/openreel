@@ -144,6 +144,52 @@ class SettingsRepositoryImpl @Inject constructor(
         autoNextFlow.value = enabled
     }
 
+    private val softwareAudioDecodingFlow = MutableStateFlow(prefs.getBoolean(KEY_SOFTWARE_AUDIO_DECODING, false))
+    override val softwareAudioDecoding: Flow<Boolean> = softwareAudioDecodingFlow
+
+    override suspend fun setSoftwareAudioDecoding(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SOFTWARE_AUDIO_DECODING, enabled).apply()
+        softwareAudioDecodingFlow.value = enabled
+    }
+
+    private val autoSoftwareAudioFlow = MutableStateFlow(prefs.getBoolean(KEY_AUTO_SOFTWARE_AUDIO, true))
+    override val autoSoftwareAudio: Flow<Boolean> = autoSoftwareAudioFlow
+
+    override suspend fun setAutoSoftwareAudio(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_SOFTWARE_AUDIO, enabled).apply()
+        autoSoftwareAudioFlow.value = enabled
+    }
+
+    // Stored as "key|timestampMs" so broken links automatically expire after 60 days.
+    private val brokenStamps: MutableMap<String, Long> = loadBrokenStamps()
+    private val brokenSourcesFlow = MutableStateFlow(brokenStamps.keys.toSet())
+    override val brokenSourceIds: Flow<Set<String>> = brokenSourcesFlow
+
+    private fun loadBrokenStamps(): MutableMap<String, Long> {
+        val now = System.currentTimeMillis()
+        val stored = prefs.getStringSet(KEY_BROKEN_SOURCES, null).orEmpty()
+        val live = stored.associate { entry ->
+            val cut = entry.lastIndexOf('|')
+            val stamp = if (cut > 0) entry.substring(cut + 1).toLongOrNull() else null
+            (if (stamp != null) entry.substring(0, cut) else entry) to (stamp ?: now)
+        }.filterValues { now - it < BROKEN_SOURCE_TTL_MS }.toMutableMap()
+        val encoded = live.map { (k, t) -> "$k|$t" }.toSet()
+        if (encoded != stored) prefs.edit().putStringSet(KEY_BROKEN_SOURCES, encoded).apply()
+        return live
+    }
+
+    override suspend fun markSourceBroken(id: String) {
+        brokenStamps[id] = System.currentTimeMillis()
+        prefs.edit().putStringSet(KEY_BROKEN_SOURCES, brokenStamps.map { (k, t) -> "$k|$t" }.toSet()).apply()
+        brokenSourcesFlow.value = brokenStamps.keys.toSet()
+    }
+
+    override suspend fun clearBrokenSources() {
+        brokenStamps.clear()
+        prefs.edit().remove(KEY_BROKEN_SOURCES).apply()
+        brokenSourcesFlow.value = emptySet()
+    }
+
     private val videoFitFlow = MutableStateFlow(
         prefs.getString(KEY_VIDEO_FIT, null)?.let { name -> VideoFit.entries.firstOrNull { it.name == name } }
             ?: VideoFit.FIT,
@@ -357,6 +403,10 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_HIGH_RES_BACKDROPS = "high_res_backdrops"
         const val KEY_SEARCH_QWERTY = "search_qwerty"
         const val KEY_AUTO_NEXT = "auto_next_episode"
+        const val KEY_SOFTWARE_AUDIO_DECODING = "software_audio_decoding"
+        const val KEY_AUTO_SOFTWARE_AUDIO = "auto_software_audio"
+        const val KEY_BROKEN_SOURCES = "source_broken_ids"
+        const val BROKEN_SOURCE_TTL_MS = 60L * 24 * 60 * 60 * 1000L
         const val KEY_VIDEO_FIT = "video_fit"
         const val KEY_SWITCH_PICKED_SOURCE = "switch_from_picked_source"
         const val KEY_HOME_ROW_ITEM_LIMIT = "home_row_item_limit"

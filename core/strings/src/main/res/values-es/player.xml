@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_sync_subtitles">Sincronizar subtítulos</string>
-    <string name="player_0_1_s_1_s_ok_auto">◀ ▶  ±0,1 s     ▼ ▲  ±1 s     OK  sincronizar automáticamente     Atrás  cerrar</string>
+    <string name="player_0_1_s_1_s_ok_auto">◀ ▶  ±0,05 s     ▼ ▲  ±1 s     OK  sincronizar automáticamente     Atrás  cerrar</string>
     <string name="player_next_episode">Siguiente episodio</string>
     <string name="player_pause">Pausa</string>
     <string name="player_play">Reproducir</string>
@@ -26,7 +26,7 @@
     <string name="player_sdh">para sordos</string>
     <string name="player_matches_your_release">coincide con tu versión</string>
     <string name="player_external_subtitles_6520c3">Subtítulos externos ›</string>
-    <string name="player_search_opensubtitles_podnapisi_and_subdl">Buscar en OpenSubtitles, Podnapisi y SubDL</string>
+    <string name="player_search_opensubtitles_podnapisi_and_subdl">Buscar en OpenSubtitles y SubDL</string>
     <string name="player_this_file_has_no_english_subtitles_search">Este archivo no trae subtítulos en español: búscalos aquí</string>
     <string name="player_off">Desactivados</string>
     <string name="player_forced"> (forzados)</string>
@@ -115,4 +115,18 @@
     <string name="player_audio_unsupported">no compatible</string>
     <string name="player_no_supported_audio_trying_another_source">Sin audio compatible: probando otra fuente</string>
     <string name="player_this_source_has_no_supported_audio">Esta fuente no tiene pistas de audio compatibles</string>
+    <string name="player_same_file_in_sync">mismo archivo: va a tiempo</string>
+    <string name="player_subtitles_same_file">Subtítulos añadidos (mismo archivo, en sincronía): %1$s</string>
+    <string name="player_finding_remembered_external_subtitle">Buscando el subtítulo externo recordado…</string>
+    <string name="player_audio_software_fallback">El audio falló en el decodificador del aparato: cambiado a software</string>
+    <string name="player_speed">Velocidad</string>
+    <string name="player_speed_stereo_notice">La velocidad usa audio PCM estéreo</string>
+    <string name="player_sleep_timer">Temporizador</string>
+    <string name="player_sleep_timer_off">Desactivado</string>
+    <string name="player_sleep_timer_minutes">%1$d min</string>
+    <string name="player_sleep_timer_end_of_episode">Fin del episodio</string>
+    <string name="player_sleep_timer_paused">Temporizador terminado: reproducción en pausa</string>
+    <string name="player_subtitle_zone">Zona de subtítulos</string>
+    <string name="player_subtitle_zone_image">Imagen</string>
+    <string name="player_subtitle_zone_full_screen">Toda la pantalla</string>
 </resources>

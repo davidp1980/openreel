@@ -52,11 +52,13 @@ class TokenStore @Inject constructor(
 
     val tmdbKey: String? get() = getSecret(TMDB_KEY)
     val subdlKey: String? get() = getSecret(SUBDL_KEY)
+    val openSubtitlesKey: String? get() = getSecret(OPENSUBTITLES_KEY)
 
     companion object {
         const val RD_TOKEN = "rd_token"
         const val TMDB_KEY = "tmdb_key"
         const val SUBDL_KEY = "subdl_key"
+        const val OPENSUBTITLES_KEY = "opensubtitles_key"
 
         fun keyNameFor(service: ApiService): String = when (service) {
             ApiService.REAL_DEBRID -> RD_TOKEN
@@ -68,6 +70,7 @@ class TokenStore @Inject constructor(
             ApiService.ALLDEBRID -> "alldebrid_key"
             ApiService.DEBRID_LINK -> "debridlink_key"
             ApiService.OFFCLOUD -> "offcloud_key"
+            ApiService.OPENSUBTITLES -> OPENSUBTITLES_KEY
         }
         private const val PREFS_NAME = "secure_prefs"
         private const val NONE = "\u0000"

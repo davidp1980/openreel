@@ -97,6 +97,11 @@ fun TracksPanel(
     isLive: Boolean = false,
     videoFit: VideoFit = VideoFit.FIT,
     onCycleVideoFit: () -> Unit = {},
+    playbackSpeed: Float = 1f,
+    onCycleSpeed: () -> Unit = {},
+    sleepTimer: SleepTimer = SleepTimer.Off,
+    sleepTimerRemainingMinutes: Int? = null,
+    onCycleSleepTimer: () -> Unit = {},
     audioEnhancement: AudioEnhancementMode = AudioEnhancementMode.OFF,
     onCycleAudioEnhancement: () -> Unit = {},
     onAudioSelected: (String?) -> Unit = {},
@@ -184,9 +189,34 @@ fun TracksPanel(
                     )
                 }
             }
-            val playback = remember(videoFit, isLive, audioEnhancement) {
+            val playback = remember(videoFit, isLive, audioEnhancement, playbackSpeed, sleepTimer, sleepTimerRemainingMinutes) {
                 buildList {
                     if (!isLive) {
+                        add(
+                            TrackOption(
+                                key = "p_speed",
+                                title = texts.get(StringsR.string.player_speed),
+                                detail = formatSpeedLabel(playbackSpeed),
+                                selected = playbackSpeed != 1f,
+                                onSelect = onCycleSpeed,
+                            ),
+                        )
+                        add(
+                            TrackOption(
+                                key = "p_sleep",
+                                title = texts.get(StringsR.string.player_sleep_timer),
+                                detail = when (sleepTimer) {
+                                    SleepTimer.Off -> texts.get(StringsR.string.player_sleep_timer_off)
+                                    is SleepTimer.Minutes -> texts.get(
+                                        StringsR.string.player_sleep_timer_minutes,
+                                        sleepTimerRemainingMinutes ?: sleepTimer.minutes,
+                                    )
+                                    SleepTimer.EndOfEpisode -> texts.get(StringsR.string.player_sleep_timer_end_of_episode)
+                                },
+                                selected = sleepTimer != SleepTimer.Off,
+                                onSelect = onCycleSleepTimer,
+                            ),
+                        )
                         add(
                             TrackOption(
                                 key = "p_fit",
@@ -340,7 +370,7 @@ private fun ExternalSubtitlesView(
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
             )
             Text(
-                text = "OpenSubtitles · Podnapisi · SubDL",
+                text = "OpenSubtitles · SubDL",
                 color = Color.White.copy(alpha = 0.5f),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -366,7 +396,11 @@ private fun ExternalSubtitlesView(
                             detail = buildList {
                                 add(sub.provider)
                                 if (sub.hearingImpaired) add(localizedStringResource(StringsR.string.player_sdh))
-                                if (sub.matchScore >= 0.5f) add(localizedStringResource(StringsR.string.player_matches_your_release))
+                                if (sub.hashMatch) {
+                                    add(localizedStringResource(StringsR.string.player_same_file_in_sync))
+                                } else if (sub.matchScore >= 0.5f) {
+                                    add(localizedStringResource(StringsR.string.player_matches_your_release))
+                                }
                             }.joinToString(" · "),
                             selected = false,
                             onSelect = { onPick(sub) },
@@ -517,6 +551,12 @@ private fun hasEmbeddedSubtitle(tracks: Tracks, language: String): Boolean =
 internal fun initialAudioFocusIndex(options: List<TrackOption>): Int =
     options.indexOfFirst { it.selected && it.enabled }.takeIf { it >= 0 }
         ?: options.indexOfFirst { it.enabled }
+
+private fun formatSpeedLabel(speed: Float): String = when (speed) {
+    1f -> "1×"
+    2f -> "2×"
+    else -> "${speed.toString().trimEnd('0').trimEnd('.')}×"
+}
 
 @OptIn(UnstableApi::class)
 internal fun audioOptions(

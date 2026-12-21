@@ -100,7 +100,7 @@
     <string name="settings_debrid_service">Debrid service</string>
     <string name="settings_real_debrid_connects_directly_from_the_shield">%1$s connects directly from the Shield: your key never leaves your home.</string>
     <string name="settings_other_services">Other services</string>
-    <string name="settings_torrentio_sources_opensubtitles_and_podnapisi_subtitles_don">Torrentio (sources), OpenSubtitles and Podnapisi (subtitles) don\'t need a key.</string>
+    <string name="settings_torrentio_sources_opensubtitles_and_podnapisi_subtitles_don">Torrentio (sources) and OpenSubtitles (subtitles) don\'t need a key.</string>
     <string name="settings_source_finders">Source finders</string>
     <string name="settings_source_exclusions">Source exclusions</string>
     <string name="settings_source_exclusions_summary">Hide matching sources and skip them during automatic playback. Show all in the source list for a temporary override.</string>
@@ -265,4 +265,11 @@
     <string name="settings_age_limit_summary">Titles rated above the limit, or without an age rating, can\'t be played on this profile.</string>
     <string name="settings_switch_picked_source">Auto-switch if picked source fails</string>
     <string name="settings_switch_picked_source_desc">Jump to the closest similar source; off returns to the source list</string>
+    <string name="settings_software_audio_decoding">Software audio decoding (FFmpeg)</string>
+    <string name="settings_software_audio_decoding_desc">Decodes DTS, TrueHD and Dolby to PCM. Useful for TV boxes without Dolby/DTS licenses.</string>
+    <string name="settings_auto_software_audio">Auto software audio on error</string>
+    <string name="settings_auto_software_audio_desc">If the device audio decoder fails, switch automatically to FFmpeg at the same spot.</string>
+    <string name="settings_broken_sources">Broken sources</string>
+    <string name="settings_broken_sources_empty">No broken sources hidden</string>
+    <string name="settings_broken_sources_count">%1$d hidden (expire after 60 days) · OK to restore all</string>
 </resources>

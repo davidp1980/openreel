@@ -288,7 +288,7 @@ class SubtitleCoordinatorTest {
         val demuxStarted = CompletableDeferred<Unit>()
         val demuxResult = CompletableDeferred<ReferenceReadResult>()
         val reader = object : EmbeddedReferenceReader {
-            override suspend fun read(sourceUrl: String, positionMs: Long): ReferenceReadResult {
+            override suspend fun read(sourceUrl: String, positionMs: Long, maxCues: Int): ReferenceReadResult {
                 demuxStarted.complete(Unit)
                 return demuxResult.await()
             }
@@ -340,7 +340,7 @@ class SubtitleCoordinatorTest {
         }
         var readerCalls = 0
         val reader = object : EmbeddedReferenceReader {
-            override suspend fun read(sourceUrl: String, positionMs: Long): ReferenceReadResult {
+            override suspend fun read(sourceUrl: String, positionMs: Long, maxCues: Int): ReferenceReadResult {
                 readerCalls++
                 return ReferenceReadResult.Failure(fakeReferenceFailure())
             }
@@ -462,7 +462,7 @@ class SubtitleCoordinatorTest {
         val positions = mutableListOf<Long>()
         var failNext = false
 
-        override suspend fun read(sourceUrl: String, positionMs: Long): ReferenceReadResult {
+        override suspend fun read(sourceUrl: String, positionMs: Long, maxCues: Int): ReferenceReadResult {
             positions += positionMs
             if (failNext) {
                 failNext = false

@@ -85,6 +85,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.shieldstream.tv.model.PlaybackBitrate
@@ -104,6 +105,7 @@ import kotlin.math.abs
 @Composable
 fun PlayerScreen(
     onBack: () -> Unit,
+    onSleepTimerFinished: () -> Unit = onBack,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val player by viewModel.player.collectAsStateWithLifecycle()
@@ -119,6 +121,9 @@ fun PlayerScreen(
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val subtitleAppearance by viewModel.subtitleAppearance.collectAsStateWithLifecycle()
     val videoFit by viewModel.videoFit.collectAsStateWithLifecycle()
+    val playbackSpeed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
+    val sleepTimer by viewModel.sleepTimer.collectAsStateWithLifecycle()
+    val sleepTimerRemainingMinutes by viewModel.sleepTimerRemainingMinutes.collectAsStateWithLifecycle()
     val audioEnhancement by viewModel.audioEnhancement.collectAsStateWithLifecycle()
     val rawThumbnailsEnabled by viewModel.seekThumbnails.collectAsStateWithLifecycle()
     val liveChannelIndex by viewModel.liveChannelIndex.collectAsStateWithLifecycle()
@@ -138,6 +143,12 @@ fun PlayerScreen(
     val texts = rememberTexts()
     LaunchedEffect(Unit) { viewModel.goNext.collect { onBack() } }
     LaunchedEffect(Unit) { viewModel.backToSources.collect { onBack() } }
+    LaunchedEffect(Unit) {
+        viewModel.sleepTimerFinished.collect {
+            delay(1_500)
+            onSleepTimerFinished()
+        }
+    }
     LaunchedEffect(notice) {
         if (notice != null) {
             delay(3_500)
@@ -425,11 +436,11 @@ fun PlayerScreen(
         if (tracksOpen || syncOpen) {
             return when (event.key) {
                 Key.DirectionLeft -> if (syncOpen) {
-                    viewModel.adjustSubtitleOffset(-100)
+                    viewModel.adjustSubtitleOffset(-SUBTITLE_FINE_STEP_MS)
                     true
                 } else false
                 Key.DirectionRight -> if (syncOpen) {
-                    viewModel.adjustSubtitleOffset(100)
+                    viewModel.adjustSubtitleOffset(SUBTITLE_FINE_STEP_MS)
                     true
                 } else false
                 Key.DirectionDown -> if (syncOpen) {
@@ -621,6 +632,14 @@ fun PlayerScreen(
                 matcher.attach()
                 onDispose { matcher.detach() }
             }
+            DisposableEffect(exoPlayer) {
+                val session = runCatching {
+                    MediaSession.Builder(context, exoPlayer)
+                        .setId("openreel-${System.identityHashCode(exoPlayer)}")
+                        .build()
+                }.onFailure { android.util.Log.w("Player", "MediaSession unavailable: ${it.message}") }.getOrNull()
+                onDispose { session?.release() }
+            }
             AndroidView(
                 factory = { playerView },
                 update = { view ->
@@ -648,6 +667,7 @@ fun PlayerScreen(
                         }
                     }
                     val evaluating = (externalSubs as? ExternalSubsState.Results)?.evaluating == true
+                    view.placeSubtitles(fullScreen = subtitleAppearance.screenEdge)
                     view.subtitleView?.applySubtitleAppearance(subtitleAppearance)
                     view.subtitleView?.visibility = if (activeExternal != null || evaluating) View.GONE else View.VISIBLE
                 },
@@ -772,6 +792,11 @@ fun PlayerScreen(
                     isLive = isLive,
                     videoFit = videoFit,
                     onCycleVideoFit = viewModel::cycleVideoFit,
+                    playbackSpeed = playbackSpeed,
+                    onCycleSpeed = viewModel::cyclePlaybackSpeed,
+                    sleepTimer = sleepTimer,
+                    sleepTimerRemainingMinutes = sleepTimerRemainingMinutes,
+                    onCycleSleepTimer = viewModel::cycleSleepTimer,
                     audioEnhancement = audioEnhancement,
                     onCycleAudioEnhancement = viewModel::cycleAudioEnhancement,
                     onAudioSelected = viewModel::rememberAudioLanguage,
@@ -876,6 +901,7 @@ private const val CONTROLS_HIDE_MS = 4_000L
 private const val LIVE_ACTIONS_HIDE_MS = 5_000L
 private const val BUFFERING_INDICATOR_DELAY_MS = 400L
 private const val BITRATE_POLL_MS = 1_000L
+private const val SUBTITLE_FINE_STEP_MS = 50L
 
 @Composable
 private fun PlayerPill(text: String, icon: ImageVector, fill: Float?, modifier: Modifier = Modifier) {
