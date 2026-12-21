@@ -1249,7 +1249,7 @@ private fun BrokenSourcesCard(viewModel: SettingsViewModel = hiltViewModel()) {
     FocusCard(
         onClick = { if (count > 0) viewModel.clearBrokenSources() },
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxWidth()) {
             Text(
                 localizedStringResource(StringsR.string.settings_broken_sources),
                 style = MaterialTheme.typography.titleLarge,
