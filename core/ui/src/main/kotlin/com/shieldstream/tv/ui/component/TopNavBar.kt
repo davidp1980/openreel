@@ -250,10 +250,7 @@ private fun TopNavProfileButton(
                 canFocus = focusable
                 down = contentRequester
             }
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
+            .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
     ) {
         ProfileAvatar(
@@ -410,10 +407,7 @@ private fun TopNavIconButton(
                     Modifier
                 },
             )
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
+            .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
     ) {
         Icon(
