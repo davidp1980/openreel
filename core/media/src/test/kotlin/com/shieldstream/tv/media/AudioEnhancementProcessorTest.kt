@@ -151,6 +151,7 @@ class AudioEnhancementProcessorTest {
         val delegate = fakeAudioSink(supportsFormat = true, formatSupport = AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY)
         val sink = SmartPassthroughAudioSink(
             delegate = delegate,
+            forcePcm = { false },
             preferPcm = { preferPcm },
             hasLocalDecoder = { decoderExists },
         )
