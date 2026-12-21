@@ -233,8 +233,6 @@ private class SpeechCaptureSink(
 
     override fun setAuxEffectInfo(auxEffectInfo: AuxEffectInfo) = Unit
 
-    override fun getAudioTrackBufferSizeUs(): Long = 0L
-
     override fun enableTunnelingV21() = Unit
 
     override fun disableTunneling() = Unit
