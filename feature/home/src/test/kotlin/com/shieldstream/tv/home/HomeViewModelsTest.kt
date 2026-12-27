@@ -926,6 +926,53 @@ class HomeViewModelsTest {
         assertEquals(listOf("because_watched_MOVIE_10", "base"), viewModel.rowIds())
     }
 
+    @Test
+    fun `because you watched ignores short playback and keeps meaningful or watched progress`() = runTest {
+        val briefMovie = item("10", MediaType.MOVIE, "Brief Movie")
+        val meaningfulMovie = item("11", MediaType.MOVIE, "Meaningful Movie")
+        val briefShow = item("20", MediaType.TV, "Brief Show")
+        val watchedShow = item("21", MediaType.TV, "Watched Show")
+        val recMovie = item("12", MediaType.MOVIE, "Rec Movie")
+        val recShow = item("22", MediaType.TV, "Rec Show")
+        val catalog = catalog(
+            item("base", MediaType.MOVIE, "Base"),
+            briefMovie,
+            meaningfulMovie,
+            briefShow,
+            watchedShow,
+            recMovie,
+            recShow,
+        )
+        coEvery { catalog.getRecommendations(meaningfulMovie) } returns listOf(recMovie)
+        coEvery { catalog.getRecommendations(watchedShow) } returns listOf(recShow)
+        val progress = mapOf(
+            // Brief playback (newer updatedAt) must be ignored.
+            WatchProgress.movieKey("10") to WatchProgress(10 * 60_000L, 120 * 60_000L, updatedAt = 500),
+            WatchProgress.episodeKey("20", 1, 1) to WatchProgress(2 * 60_000L, 45 * 60_000L, updatedAt = 450),
+            // Meaningful movie progress (>=25% and >=5 min) counts.
+            WatchProgress.movieKey("11") to WatchProgress(35 * 60_000L, 120 * 60_000L, updatedAt = 200),
+            // Watched episode still counts even when a newer episode of the same show was barely started.
+            WatchProgress.episodeKey("21", 1, 2) to WatchProgress(60_000L, 45 * 60_000L, updatedAt = 400),
+            WatchProgress.episodeKey("21", 1, 1) to watched(updatedAt = 100),
+        )
+        val viewModel = homeViewModel(
+            catalog = catalog,
+            trakt = mockk(relaxed = true),
+            active = profileFlow(traktUser = null),
+            progress = progress,
+        )
+
+        viewModel.load(HomeFilter.ALL)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("continue_watching", "because_watched_MOVIE_11", "because_watched_TV_21", "base"),
+            viewModel.rowIds(),
+        )
+        coVerify(exactly = 0) { catalog.getRecommendations(briefMovie) }
+        coVerify(exactly = 0) { catalog.getRecommendations(briefShow) }
+    }
+
     private fun MyListViewModel.content() = uiState.value as MyListUiState.Content
 
     private fun HomeViewModel.rowIds() = (uiState.value as HomeUiState.Content).rows.map { it.id }

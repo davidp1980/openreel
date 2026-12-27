@@ -268,6 +268,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 AudioCodec.entries.firstOrNull { it.name == name }
             }.toSet(),
             maxSizeBytes = prefs.getLong(KEY_MAX_SOURCE_SIZE_BYTES, 0L).takeIf { it > 0L },
+            exclude3d = prefs.getBoolean(KEY_EXCLUDE_3D, true),
         ),
     )
     override val sourceExclusions: Flow<SourceExclusions> = sourceExclusionsFlow
@@ -279,6 +280,7 @@ class SettingsRepositoryImpl @Inject constructor(
             .putStringSet(KEY_EXCLUDED_HDR_TYPES, normalized.hdrTypes.map { it.name }.toSet())
             .putStringSet(KEY_EXCLUDED_AUDIO_CODECS, normalized.audioCodecs.map { it.name }.toSet())
             .putLong(KEY_MAX_SOURCE_SIZE_BYTES, normalized.maxSizeBytes ?: 0L)
+            .putBoolean(KEY_EXCLUDE_3D, normalized.exclude3d)
             .apply()
         sourceExclusionsFlow.value = normalized
     }
@@ -416,6 +418,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_EXCLUDED_HDR_TYPES = "source_excluded_hdr_types"
         const val KEY_EXCLUDED_AUDIO_CODECS = "source_excluded_audio_codecs"
         const val KEY_MAX_SOURCE_SIZE_BYTES = "source_max_size_bytes"
+        const val KEY_EXCLUDE_3D = "source_exclude_3d"
         const val KEY_HDR_PREFERENCE = "hdr_preference"
         const val KEY_SOURCE_PRIORITY_ORDER = "source_priority_order"
         const val KEY_SOURCE_QUALITY_PREFERENCE = "source_quality_preference"

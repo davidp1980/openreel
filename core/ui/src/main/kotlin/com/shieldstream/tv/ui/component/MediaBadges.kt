@@ -41,6 +41,9 @@ fun SourceMediaBadges(
         if (source.hdrType != HdrType.SDR) {
             MediaBadge(hdrLabel(source.hdrType), hdrIcon(source.hdrType), hdrColor(source.hdrType), onLightSurface)
         }
+        if (source.is3d) {
+            MediaBadge("3D", AppIcons.Movie, BadgeColors.Software, onLightSurface)
+        }
         source.videoCodec?.let { MediaBadge(it.label, AppIcons.Memory, BadgeColors.Codec, onLightSurface) }
         source.audioCodecs.forEach { MediaBadge(audioBadgeLabel(it), AppIcons.Volume, BadgeColors.Neutral, onLightSurface) }
         if (source.softwareDecode) MediaBadge("CPU", AppIcons.Memory, BadgeColors.Software, onLightSurface)

@@ -106,6 +106,8 @@
     <string name="settings_source_exclusions_summary">Hide matching sources and skip them during automatic playback. Show all in the source list for a temporary override.</string>
     <string name="settings_max_source_size">Maximum source size</string>
     <string name="settings_max_source_size_summary">Larger sources are hidden and skipped during automatic playback. Sources with unknown sizes stay visible.</string>
+    <string name="settings_exclude_3d">3D content</string>
+    <string name="settings_exclude_3d_summary">Hide stereoscopic 3D sources (SBS, OU, TAB) that show split images on 2D TVs.</string>
     <string name="settings_no_limit">No limit</string>
     <string name="settings_quality">Quality</string>
     <string name="settings_unknown_quality">Unknown quality</string>

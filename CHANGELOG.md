@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.81] - 2026-12-27
+
+### Added
+
+- **Stereoscopic 3D source filter (`Video3d`, `SourceExclusions`, `SettingsScreen`, `MediaBadges`, `DetailsScreen`):** automatically hides 3D releases (`SBS`, `HSBS`, `OU`, `TAB`, `BD3D`, `3D MVC`, `Anaglyph`, etc.) that show split images on 2D TVs, enabled by default with a **3D content / Contenido 3D** toggle in Settings, a `3D` badge on matching sources, and false-positive guards for `SBS` broadcast networks and 2D rips of titles containing `3D`. The Details **Show all / Mostrar todas** chip appears when hidden sources exist so you can override temporarily.
+
+### Fixed
+
+- **Ignore brief playback in "Because you watched" (`WatchProgress`, `HomeViewModel`):** short checks no longer seed recommendation rows; titles now require being watched or having meaningful playback (`≥ 25%` and `≥ 5 min`) while remaining resumable in **Continue Watching**.
+- **Top-bar startup focus and predictable D-pad arrow navigation (`MainScreen`, `TopNavBar`, `Billboard`, `HomeScreen`, `MyListScreen`, `SearchScreen`, `EpisodeCenterScreen`, `LiveTvScreen`, `MinigamesHubScreen`):**
+  - Start focus in the top navigation bar immediately without blocking focus while Home loads.
+  - Fix the tab-switch focus jump bug where arrowing horizontally in the top bar re-triggered entering content.
+  - Chain `Left`/`Right` focus linearly across `Profile → tabs → Search → Settings` with edge containment, and contain horizontal edges inside content.
+  - Wire consistent `Up` exit back to the active top-bar tab across every section (including My List filter rows, Live TV header buttons, Search keyboard top row, Episodes top row, Home error retry, and single-item Featured Carousel).
+
 ## [1.0.80] - 2026-12-21
 
 ### Added

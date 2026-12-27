@@ -28,6 +28,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -55,6 +60,7 @@ private data class EpisodeMenu(
 fun EpisodeCenterScreen(
     onOpenEpisode: (CatalogItem, Episode) -> Unit,
     preferNavFocus: Boolean = false,
+    onExitTop: () -> Unit = {},
     viewModel: EpisodeCenterViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -127,6 +133,14 @@ fun EpisodeCenterScreen(
                                 LazyRow(
                                     contentPadding = PaddingValues(vertical = 12.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.onPreviewKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                            onExitTop()
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
                                 ) {
                                     items(s.available, key = { it.item.key }) { status ->
                                         val episode = status.availableEpisodes.first()
@@ -169,6 +183,18 @@ fun EpisodeCenterScreen(
                                 LazyRow(
                                     contentPadding = PaddingValues(vertical = 12.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = if (s.available.isEmpty()) {
+                                        Modifier.onPreviewKeyEvent { event ->
+                                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                                onExitTop()
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
                                 ) {
                                     items(s.upcoming, key = { it.item.key }) { status ->
                                         val episode = status.upcomingEpisode!!

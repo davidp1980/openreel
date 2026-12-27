@@ -78,6 +78,7 @@ private val QWERTY_ROWS = listOf("1234567890", "qwertyuiop", "asdfghjklñ", "zxc
 fun SearchScreen(
     onItemClick: (CatalogItem) -> Unit,
     preferNavFocus: Boolean = false,
+    onExitTop: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -200,6 +201,7 @@ fun SearchScreen(
                 onToggleLayout = viewModel::toggleKeyboardLayout,
                 onSystemKeyboard = { systemKeyboard = true },
                 onKeyFocused = { lastFocusInResults = false },
+                onExitTop = onExitTop,
             )
         }
 
@@ -257,6 +259,7 @@ private fun OnScreenKeyboard(
     onToggleLayout: () -> Unit,
     onSystemKeyboard: () -> Unit,
     onKeyFocused: () -> Unit,
+    onExitTop: () -> Unit = {},
 ) {
     var toggled by remember { mutableStateOf(false) }
     LaunchedEffect(qwerty) {
@@ -272,7 +275,21 @@ private fun OnScreenKeyboard(
         rows.forEachIndexed { rowIndex, rowKeys ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 rowKeys.forEachIndexed { colIndex, c ->
-                    val mod = if (rowIndex == 0 && colIndex == 0) Modifier.focusRequester(firstKeyRequester) else Modifier
+                    val mod = (if (rowIndex == 0 && colIndex == 0) Modifier.focusRequester(firstKeyRequester) else Modifier)
+                        .then(
+                            if (rowIndex == 0) {
+                                Modifier.onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                        onExitTop()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
                     KeyButton(width = keyWidth, onClick = { onChar(c) }, onFocused = onKeyFocused, modifier = mod) {
                         Text(c.uppercase(), style = MaterialTheme.typography.titleMedium, color = it)
                     }

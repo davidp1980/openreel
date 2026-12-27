@@ -79,7 +79,7 @@ fun MinigamesHubScreen(
     val firstCardRequester = remember { FocusRequester() }
     var focusedIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(preferNavFocus) {
+    LaunchedEffect(Unit) {
         if (!preferNavFocus && entries.isNotEmpty()) {
             firstCardRequester.requestFocusWithRetry()
         }

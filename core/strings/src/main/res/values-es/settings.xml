@@ -106,6 +106,8 @@
     <string name="settings_source_exclusions_summary">Oculta las fuentes coincidentes y las omite en la reproducción automática. Usa Mostrar todas en la lista de fuentes para una excepción temporal.</string>
     <string name="settings_max_source_size">Tamaño máximo de fuente</string>
     <string name="settings_max_source_size_summary">Las fuentes más grandes se ocultan y se omiten en la reproducción automática. Las de tamaño desconocido siguen visibles.</string>
+    <string name="settings_exclude_3d">Contenido 3D</string>
+    <string name="settings_exclude_3d_summary">Oculta fuentes 3D estereoscópicas (SBS, OU, TAB) que muestran doble imagen en televisores 2D.</string>
     <string name="settings_no_limit">Sin límite</string>
     <string name="settings_quality">Calidad</string>
     <string name="settings_unknown_quality">Calidad desconocida</string>

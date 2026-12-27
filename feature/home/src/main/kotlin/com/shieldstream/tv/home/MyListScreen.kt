@@ -33,11 +33,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -56,6 +62,7 @@ import kotlinx.coroutines.delay
 fun MyListScreen(
     onItemClick: (CatalogItem) -> Unit,
     preferNavFocus: Boolean = false,
+    onExitTop: () -> Unit = {},
     viewModel: MyListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,7 +107,9 @@ fun MyListScreen(
             .fillMaxSize()
             .focusProperties {
                 onEnter = {
-                    val focusedCard = lastFocusInGrid && lastCardKey != null &&
+                    val preferChips = requestedFocusDirection == FocusDirection.Down ||
+                        requestedFocusDirection == FocusDirection.Enter
+                    val focusedCard = !preferChips && lastFocusInGrid && lastCardKey != null &&
                         runCatching { cardRequester.requestFocus() }.getOrDefault(false)
                     if (!focusedCard) runCatching { firstChipRequester.requestFocus() }
                 }
@@ -141,7 +150,15 @@ fun MyListScreen(
                     selected = f == current,
                     onClick = { viewModel.setFilter(f) },
                     onFocused = { lastFocusInGrid = false },
-                    modifier = if (index == 0) Modifier.focusRequester(firstChipRequester) else Modifier,
+                    modifier = (if (index == 0) Modifier.focusRequester(firstChipRequester) else Modifier)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                onExitTop()
+                                true
+                            } else {
+                                false
+                            }
+                        },
                 )
                 Spacer(Modifier.width(8.dp))
             }
@@ -173,7 +190,9 @@ fun MyListScreen(
                         selected = false,
                         onClick = { confirmClearHistory = true },
                         onFocused = { lastFocusInGrid = false },
-                        modifier = Modifier.focusRequester(clearHistoryRequester),
+                        modifier = Modifier
+                            .focusRequester(clearHistoryRequester)
+                            .focusProperties { up = firstChipRequester },
                     )
                 }
             } else {
@@ -196,6 +215,7 @@ fun MyListScreen(
                     selected = hidingCompleted,
                     onClick = viewModel::toggleHideCompleted,
                     onFocused = { lastFocusInGrid = false },
+                    modifier = Modifier.focusProperties { up = firstChipRequester },
                 )
             }
         }

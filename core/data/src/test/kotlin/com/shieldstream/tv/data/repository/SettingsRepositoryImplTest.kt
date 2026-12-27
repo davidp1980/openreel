@@ -69,13 +69,15 @@ class SettingsRepositoryImplTest {
     }
 
     @Test
-    fun `source exclusions default empty and persist across reloads`() = runTest {
+    fun `source exclusions default exclude3d on and persist across reloads`() = runTest {
         assertEquals(SourceExclusions(), repository().sourceExclusions.first())
+        assertEquals(true, repository().sourceExclusions.first().exclude3d)
         val exclusions = SourceExclusions(
             qualities = setOf(Quality.UHD_2160, Quality.SD),
             hdrTypes = setOf(HdrType.DOLBY_VISION),
             audioCodecs = setOf(AudioCodec.DOLBY_TRUEHD, AudioCodec.DTS),
             maxSizeBytes = SourceSizeLimits.gigabytes(8),
+            exclude3d = false,
         )
 
         val settings = repository()
@@ -83,6 +85,9 @@ class SettingsRepositoryImplTest {
 
         assertEquals(exclusions, settings.sourceExclusions.first())
         assertEquals(exclusions, repository().sourceExclusions.first())
+
+        settings.setSourceExclusions(exclusions.copy(exclude3d = true))
+        assertEquals(true, repository().sourceExclusions.first().exclude3d)
     }
 
     @Test

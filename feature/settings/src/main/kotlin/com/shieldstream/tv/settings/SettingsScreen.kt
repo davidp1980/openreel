@@ -177,6 +177,7 @@ fun SettingsScreen(
                     onResetSourceSortConfig = viewModel::resetSourceSortConfig,
                     sourceExclusions = sourceExclusions,
                     onMaxSourceSize = viewModel::setMaxSourceSize,
+                    onToggleExclude3d = viewModel::toggleExclude3d,
                     onToggleQuality = viewModel::toggleExcludedQuality,
                     onToggleHdrType = viewModel::toggleExcludedHdrType,
                     onToggleAudioCodec = viewModel::toggleExcludedAudioCodec,
@@ -238,6 +239,7 @@ private fun SettingsList(
     onResetSourceSortConfig: () -> Unit,
     sourceExclusions: SourceExclusions,
     onMaxSourceSize: (Long?) -> Unit,
+    onToggleExclude3d: () -> Unit,
     onToggleQuality: (Quality) -> Unit,
     onToggleHdrType: (HdrType) -> Unit,
     onToggleAudioCodec: (AudioCodec) -> Unit,
@@ -417,6 +419,31 @@ private fun SettingsList(
             }
             item(key = "max-source-size") {
                 SourceSizeLimitCard(maxSizeBytes = sourceExclusions.maxSizeBytes, onChange = onMaxSourceSize)
+            }
+            item(key = "exclude-3d") {
+                FocusCard(onClick = onToggleExclude3d) { _ ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = localizedStringResource(StringsR.string.settings_exclude_3d),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                            )
+                            Text(
+                                text = localizedStringResource(StringsR.string.settings_exclude_3d_summary),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Muted,
+                            )
+                        }
+                        Spacer(Modifier.width(24.dp))
+                        SegmentOption(
+                            localizedStringResource(
+                                if (sourceExclusions.exclude3d) StringsR.string.settings_excluded else StringsR.string.settings_shown,
+                            ),
+                            selected = sourceExclusions.exclude3d,
+                        )
+                    }
+                }
             }
             item(key = "excluded-quality-header") {
                 SourceExclusionGroupCard(

@@ -330,6 +330,50 @@ class DetailsViewModelTest {
     }
 
     @Test
+    fun `default exclusions skip 3D sources on auto-play while allowing manual pick`() = runTest {
+        val item = CatalogItem(
+            id = "333",
+            imdbId = null,
+            type = MediaType.MOVIE,
+            title = "Avatar",
+            overview = "",
+            posterUrl = null,
+            backdropUrl = null,
+            year = 2009,
+            rating = null,
+        )
+        val episode = Episode(1, 1, "", "", null, null)
+        val threeD = source(episode).copy(
+            id = "3d",
+            infoHash = "3d",
+            title = "Avatar.2009.1080p.3D.HSBS.BluRay",
+            sizeBytes = 20_000,
+            is3d = true,
+        )
+        val twoD = source(episode).copy(
+            id = "2d",
+            infoHash = "2d",
+            title = "Avatar.2009.1080p.BluRay",
+            sizeBytes = 10_000,
+            is3d = false,
+        )
+        val catalog = mockk<CatalogRepository>()
+        coEvery { catalog.getDetails(item) } returns CatalogDetails(item = item)
+        every { catalog.getStreams(item, null) } returns flowOf(StreamResults(sources = listOf(threeD, twoD)))
+        val holder = SelectedContentHolder().apply { selectItem(item) }
+        val viewModel = viewModel(catalog, holder)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.play()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("2d"), holder.playback.value?.sources?.map { it.id })
+
+        viewModel.playSource(threeD)
+        assertEquals("3d", holder.playback.value?.sources?.first()?.id)
+    }
+
+    @Test
     fun `Ithil links stay queued for failover without allowing other uncached resolvers`() = runTest {
         val item = CatalogItem(
             id = "424242",

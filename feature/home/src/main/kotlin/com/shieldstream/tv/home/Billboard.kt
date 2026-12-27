@@ -108,14 +108,11 @@ internal fun FeaturedCarousel(
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || items.size < 2) return@onPreviewKeyEvent false
-                // No wrap-around: Left on the first slide falls through to focus search and reaches the rail.
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.DirectionLeft -> if (index > 0) {
-                        index -= 1
+                    Key.DirectionLeft -> {
+                        if (index > 0) index -= 1
                         true
-                    } else {
-                        false
                     }
                     Key.DirectionRight -> {
                         if (index < items.lastIndex) index += 1

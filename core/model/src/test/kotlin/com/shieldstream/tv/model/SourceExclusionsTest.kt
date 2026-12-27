@@ -9,9 +9,29 @@ class SourceExclusionsTest {
 
     @Test
     fun `empty exclusions keep every source`() {
-        val sources = listOf(source(Quality.UHD_2160, HdrType.DOLBY_VISION), source(Quality.SD, HdrType.SDR))
+        val sources = listOf(
+            source(Quality.UHD_2160, HdrType.DOLBY_VISION),
+            source(Quality.SD, HdrType.SDR),
+            source(Quality.FHD_1080, HdrType.SDR).copy(id = "3d", is3d = true),
+        )
+        val exclusions = SourceExclusions(exclude3d = false)
 
-        assertEquals(sources, SourceExclusions().filter(sources))
+        assertTrue(exclusions.isEmpty)
+        assertEquals(sources, exclusions.filter(sources))
+    }
+
+    @Test
+    fun `default exclusions hide 3D sources while keeping 2D sources`() {
+        val twoD = source(Quality.FHD_1080, HdrType.SDR).copy(id = "2d", is3d = false)
+        val threeD = source(Quality.FHD_1080, HdrType.SDR).copy(id = "3d", is3d = true)
+        val defaults = SourceExclusions()
+
+        assertTrue(defaults.exclude3d)
+        assertFalse(defaults.isEmpty)
+        assertTrue(defaults.excludes(threeD))
+        assertFalse(defaults.excludes(twoD))
+        assertEquals(listOf(twoD), defaults.filter(listOf(twoD, threeD)))
+        assertEquals(listOf(twoD, threeD), SourceExclusions(exclude3d = false).filter(listOf(twoD, threeD)))
     }
 
     @Test

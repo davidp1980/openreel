@@ -1270,6 +1270,10 @@ private fun MetaRow(details: CatalogDetails, state: DetailsUiState.Content) {
                 Spacer(Modifier.width(8.dp))
                 Badge(best.hdrType.label)
             }
+            if (best.is3d) {
+                Spacer(Modifier.width(8.dp))
+                Badge("3D")
+            }
         }
     }
 }
@@ -1667,6 +1671,9 @@ private fun SourcesPanel(
     val pending = (state.sources as? SourcesState.Ready)?.pending.orEmpty()
     val unavailable = (state.sources as? SourcesState.Ready)?.unavailable.orEmpty() +
         pending.associateWith { localizedStringResource(StringsR.string.details_searching) }
+    val hasHiddenSources = remember(allSources, state.sourceExclusions, spanishOnly) {
+        allSources.any { state.sourceExclusions.excludes(it) || (spanishOnly && !it.advertisesSpanishAudio) }
+    }
     val eligibleSources = if (showAll) {
         allSources
     } else {
@@ -1856,7 +1863,7 @@ private fun SourcesPanel(
                         highlighted = sortOrder != SourceSortOrder.RECOMMENDED,
                         onClick = { sortOrder = sortOrder.next() },
                     )
-                    if (!state.sourceExclusions.isEmpty || spanishOnly) {
+                    if (showAll || hasHiddenSources) {
                         Spacer(Modifier.width(8.dp))
                         ShowAllChip(showAll = showAll, onClick = { showAll = !showAll })
                     }

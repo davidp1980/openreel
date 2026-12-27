@@ -15,12 +15,17 @@ data class WatchProgress(
     val isResumable: Boolean
         get() = !isWatched && positionMs >= MIN_RESUME_MS
 
+    val countsForRecommendations: Boolean
+        get() = isWatched || (durationMs > 0 && fraction >= MIN_RECOMMENDATION_FRACTION && positionMs >= MIN_RECOMMENDATION_MS)
+
     val remainingMs: Long
         get() = (durationMs - positionMs).coerceAtLeast(0L)
 
     companion object {
         const val WATCHED_FRACTION = 0.93f
         const val MIN_RESUME_MS = 30_000L
+        const val MIN_RECOMMENDATION_FRACTION = 0.25f
+        const val MIN_RECOMMENDATION_MS = 5 * 60_000L
 
         fun movieKey(movieId: String) = "movie:$movieId"
 

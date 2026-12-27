@@ -25,6 +25,7 @@ data class StreamSource(
     val mimeType: String? = null,
     val drmTokenUrl: String? = null,
     val isLive: Boolean = false,
+    val is3d: Boolean = Video3d.is3d(releaseText = "$title ${fileName.orEmpty()}"),
 ) {
     val displayLabel: String
         get() = buildString {

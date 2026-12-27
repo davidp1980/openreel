@@ -10,6 +10,7 @@ import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.model.Video3d
 import java.security.MessageDigest
 
 internal fun ithilSources(
@@ -49,6 +50,11 @@ private fun IthilSource.toStreamSource(item: CatalogItem, episode: Episode?): St
         episode = episode?.number,
         languages = audio.toLanguages(),
         audioCodecs = AudioCodec.parse("$quality $audio $info"),
+        is3d = Video3d.is3d(
+            header = quality,
+            releaseText = "$quality $info",
+            itemTitles = listOf(item.title),
+        ),
     )
 }
 

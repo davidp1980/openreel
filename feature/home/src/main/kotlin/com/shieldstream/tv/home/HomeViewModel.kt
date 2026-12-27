@@ -502,7 +502,7 @@ class HomeViewModel @Inject constructor(
         }
         val progressEntries = progress.entries
             .mapNotNull { (key, value) ->
-                if (!value.isWatched && !value.isResumable) return@mapNotNull null
+                if (!value.countsForRecommendations) return@mapNotNull null
                 val parts = key.split(':')
                 val pair = when {
                     parts.size == 2 && parts[0] == "movie" && parts[1].isNotBlank() -> MediaType.MOVIE to parts[1]

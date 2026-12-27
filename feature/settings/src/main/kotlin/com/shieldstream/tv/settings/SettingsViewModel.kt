@@ -269,6 +269,13 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun toggleExclude3d() {
+        viewModelScope.launch {
+            val current = settings.sourceExclusions.first()
+            settings.setSourceExclusions(current.copy(exclude3d = !current.exclude3d))
+        }
+    }
+
     fun toggleExcludedQuality(quality: Quality) {
         viewModelScope.launch {
             val current = settings.sourceExclusions.first()

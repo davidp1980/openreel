@@ -52,6 +52,7 @@ import com.shieldstream.tv.model.Season
 import com.shieldstream.tv.model.ShowAiring
 import com.shieldstream.tv.model.SourceLanguagePreference
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.model.Video3d
 import com.shieldstream.tv.model.VideoCodec
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.network.api.TorrentioApi
@@ -1234,6 +1235,11 @@ class CatalogRepositoryImpl @Inject constructor(
             videoCodec = if (isAv1) VideoCodec.AV1 else null,
             audioCodecs = AudioCodec.parse("$name $text ${fileName.orEmpty()}"),
             softwareDecode = isAv1,
+            is3d = Video3d.is3d(
+                header = name,
+                releaseText = "$text ${fileName.orEmpty()}",
+                itemTitles = listOfNotNull(item.title, releaseTitles[item.key]),
+            ),
         )
     }
 

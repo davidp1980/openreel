@@ -96,6 +96,7 @@ fun LiveTvScreen(
     onPlayLive: (List<LiveChannelEntry>, Int) -> Unit,
     consumeLastLiveChannelKey: () -> String? = { null },
     preferNavFocus: Boolean = false,
+    onExitTop: () -> Unit = {},
     viewModel: LiveTvViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -213,6 +214,14 @@ fun LiveTvScreen(
                     onClick = viewModel::openM3uEditor,
                     modifier = Modifier
                         .focusRequester(importButtonRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                onExitTop()
+                                true
+                            } else {
+                                false
+                            }
+                        }
                         .onFocusChanged { if (it.isFocused) lastFocusZone = 2 },
                 )
                 TvButton(
@@ -220,6 +229,14 @@ fun LiveTvScreen(
                     onClick = viewModel::refresh,
                     modifier = Modifier
                         .focusRequester(refreshRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                onExitTop()
+                                true
+                            } else {
+                                false
+                            }
+                        }
                         .onFocusChanged { if (it.isFocused) lastFocusZone = 2 },
                 )
             }
@@ -241,6 +258,7 @@ fun LiveTvScreen(
                     TvButton(
                         text = localizedStringResource(StringsR.string.home_retry),
                         onClick = viewModel::refresh,
+                        modifier = Modifier.focusProperties { up = importButtonRequester },
                     )
                 }
                 is LiveTvUiState.Content -> {
@@ -279,7 +297,9 @@ fun LiveTvScreen(
                                             coroutineScope.launch { listState.scrollToItem(0) }
                                         },
                                         onFocused = { lastFocusZone = 1 },
-                                        modifier = Modifier.focusRequester(firstFilterRequester),
+                                        modifier = Modifier
+                                            .focusRequester(firstFilterRequester)
+                                            .focusProperties { up = importButtonRequester },
                                     )
                                 }
                                 items(current.sections, key = { "filter_${it.id}" }) { section ->
@@ -291,6 +311,7 @@ fun LiveTvScreen(
                                             coroutineScope.launch { listState.scrollToItem(0) }
                                         },
                                         onFocused = { lastFocusZone = 1 },
+                                        modifier = Modifier.focusProperties { up = importButtonRequester },
                                     )
                                 }
                             }

@@ -111,9 +111,33 @@ fun TopNavBar(
     tabs: List<NavTab> = NavTab.entries,
     onFocusChange: (Boolean) -> Unit = {},
     onFocusTab: (NavTab) -> Unit = {},
+    onDown: () -> Unit = { onSelect(selected) },
 ) {
     val centerTabs = remember(tabs) { tabs.filterNot { it == NavTab.SEARCH } }
     val showSearch = NavTab.SEARCH in tabs
+    val showProfile = profileInitial != null
+    val profileRequester = remember { FocusRequester() }
+    val tabRequesters = remember(centerTabs) { centerTabs.associateWith { FocusRequester() } }
+    val searchRequester = remember { FocusRequester() }
+    val settingsRequester = remember { FocusRequester() }
+    val itemRequesters = remember(showProfile, centerTabs, showSearch, showSettings, selected, selectedRequester) {
+        buildList {
+            if (showProfile) add(profileRequester)
+            centerTabs.forEach { tab ->
+                add(if (tab == selected) selectedRequester else tabRequesters.getValue(tab))
+            }
+            if (showSearch) {
+                add(if (selected == NavTab.SEARCH) selectedRequester else searchRequester)
+            }
+            if (showSettings) add(settingsRequester)
+        }
+    }
+    var cursor = 0
+    val profileIndex = if (showProfile) cursor++ else -1
+    val firstTabIndex = cursor
+    cursor += centerTabs.size
+    val searchIndex = if (showSearch) cursor++ else -1
+    val settingsIndex = if (showSettings) cursor else -1
     val ali = isAliTheme()
     val solidColor = AppColors.Background
 
@@ -146,6 +170,15 @@ fun TopNavBar(
                         selectedRequester.requestFocus()
                     }
                 }
+                onExit = {
+                    if (
+                        requestedFocusDirection == FocusDirection.Left ||
+                        requestedFocusDirection == FocusDirection.Right ||
+                        requestedFocusDirection == FocusDirection.Up
+                    ) {
+                        cancelFocusChange()
+                    }
+                }
             }
             .focusGroup(),
         verticalAlignment = Alignment.CenterVertically,
@@ -155,8 +188,11 @@ fun TopNavBar(
                 profileInitial = profileInitial,
                 profileAvatar = profileAvatar,
                 onClick = onProfile,
-                contentRequester = contentRequester,
+                onDown = onDown,
+                leftRequester = itemRequesters.getOrNull(profileIndex - 1) ?: FocusRequester.Cancel,
+                rightRequester = itemRequesters.getOrNull(profileIndex + 1) ?: FocusRequester.Cancel,
                 focusable = focusable,
+                modifier = Modifier.focusRequester(itemRequesters[profileIndex]),
             )
         }
 
@@ -180,8 +216,9 @@ fun TopNavBar(
                         },
                     ),
             ) {
-                centerTabs.forEach { tab ->
+                centerTabs.forEachIndexed { idx, tab ->
                     val label = localizedStringResource(tab.labelResource)
+                    val itemIdx = firstTabIndex + idx
                     TopNavTabPill(
                         label = label,
                         selected = tab == selected,
@@ -189,8 +226,10 @@ fun TopNavBar(
                         onClick = { onSelect(tab) },
                         onDown = { onSelect(tab) },
                         onFocused = { onFocusTab(tab) },
+                        leftRequester = itemRequesters.getOrNull(itemIdx - 1) ?: FocusRequester.Cancel,
+                        rightRequester = itemRequesters.getOrNull(itemIdx + 1) ?: FocusRequester.Cancel,
                         focusable = focusable,
-                        modifier = if (tab == selected) Modifier.focusRequester(selectedRequester) else Modifier,
+                        modifier = Modifier.focusRequester(itemRequesters[itemIdx]),
                     )
                 }
             }
@@ -208,9 +247,12 @@ fun TopNavBar(
                     solidBackground = solidBackground,
                     onClick = { onSelect(NavTab.SEARCH) },
                     onDown = { onSelect(NavTab.SEARCH) },
+                    onFocused = { onFocusTab(NavTab.SEARCH) },
+                    leftRequester = itemRequesters.getOrNull(searchIndex - 1) ?: FocusRequester.Cancel,
+                    rightRequester = itemRequesters.getOrNull(searchIndex + 1) ?: FocusRequester.Cancel,
                     contentRequester = contentRequester,
                     focusable = focusable,
-                    modifier = if (selected == NavTab.SEARCH) Modifier.focusRequester(selectedRequester) else Modifier,
+                    modifier = Modifier.focusRequester(itemRequesters[searchIndex]),
                 )
             }
             if (showSettings) {
@@ -220,8 +262,12 @@ fun TopNavBar(
                     selected = false,
                     solidBackground = solidBackground,
                     onClick = onSettings,
+                    onDown = onDown,
+                    leftRequester = itemRequesters.getOrNull(settingsIndex - 1) ?: FocusRequester.Cancel,
+                    rightRequester = itemRequesters.getOrNull(settingsIndex + 1) ?: FocusRequester.Cancel,
                     contentRequester = contentRequester,
                     focusable = focusable,
+                    modifier = Modifier.focusRequester(itemRequesters[settingsIndex]),
                 )
             }
         }
@@ -233,13 +279,16 @@ private fun TopNavProfileButton(
     profileInitial: String,
     profileAvatar: Int,
     onClick: () -> Unit,
-    contentRequester: FocusRequester,
+    onDown: () -> Unit,
+    leftRequester: FocusRequester,
+    rightRequester: FocusRequester,
     focusable: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier = modifier
             .size(38.dp)
             .background(
                 if (focused) AppColors.Accent else Color.Transparent,
@@ -248,7 +297,17 @@ private fun TopNavProfileButton(
             .leopardFocusBorder(focused, CircleShape, defaultWidth = 0.dp, aliWidth = 2.dp)
             .focusProperties {
                 canFocus = focusable
-                down = contentRequester
+                left = leftRequester
+                right = rightRequester
+                up = FocusRequester.Cancel
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    onDown()
+                    true
+                } else {
+                    false
+                }
             }
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
@@ -270,6 +329,8 @@ private fun TopNavTabPill(
     onClick: () -> Unit,
     onDown: () -> Unit,
     onFocused: () -> Unit = {},
+    leftRequester: FocusRequester = FocusRequester.Default,
+    rightRequester: FocusRequester = FocusRequester.Default,
     focusable: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -317,6 +378,9 @@ private fun TopNavTabPill(
             }
             .focusProperties {
                 canFocus = focusable
+                left = leftRequester
+                right = rightRequester
+                up = FocusRequester.Cancel
             }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
@@ -370,6 +434,9 @@ private fun TopNavIconButton(
     focusable: Boolean,
     modifier: Modifier = Modifier,
     onDown: (() -> Unit)? = null,
+    onFocused: () -> Unit = {},
+    leftRequester: FocusRequester = FocusRequester.Default,
+    rightRequester: FocusRequester = FocusRequester.Default,
 ) {
     var focused by remember { mutableStateOf(false) }
     val background = when {
@@ -391,6 +458,9 @@ private fun TopNavIconButton(
             .leopardFocusBorder(focused, CircleShape, defaultWidth = 0.dp, aliWidth = 2.dp)
             .focusProperties {
                 canFocus = focusable
+                left = leftRequester
+                right = rightRequester
+                up = FocusRequester.Cancel
                 if (onDown == null) down = contentRequester
             }
             .then(
@@ -407,7 +477,10 @@ private fun TopNavIconButton(
                     Modifier
                 },
             )
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .tvClickable(onClick = onClick),
     ) {
         Icon(

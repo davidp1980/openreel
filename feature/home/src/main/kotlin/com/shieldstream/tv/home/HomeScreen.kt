@@ -180,6 +180,8 @@ fun HomeScreen(
             HomeError(
                 s.message,
                 onRetry = { viewModel.load(filter, force = true) },
+                upRequester = navRequester,
+                preferNavFocus = preferNavFocus,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
         }
@@ -555,7 +557,6 @@ private fun CatalogFeed(
             when {
                 preferNavFocus -> {
                     focusNav()
-                    onNavFocusConsumed()
                 }
                 activeZone == HomeFocusZone.HERO && featured.isNotEmpty() -> {
                     heroRequester.requestFocusWithRetry()
@@ -1204,11 +1205,19 @@ internal fun HomeSkeleton() {
 }
 
 @Composable
-internal fun HomeError(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier.fillMaxSize()) {
+internal fun HomeError(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    upRequester: FocusRequester = FocusRequester.Default,
+    preferNavFocus: Boolean = false,
+) {
     val retryRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { retryRequester.requestFocus() }
+        if (!preferNavFocus) {
+            withFrameNanos { }
+            runCatching { retryRequester.requestFocus() }
+        }
     }
     Column(
         modifier.themedScreenBackground(),
@@ -1217,7 +1226,13 @@ internal fun HomeError(message: String, onRetry: () -> Unit, modifier: Modifier 
     ) {
         Text(message, color = Color.White, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(16.dp))
-        TvButton(text = localizedStringResource(StringsR.string.home_retry), onClick = onRetry, modifier = Modifier.focusRequester(retryRequester))
+        TvButton(
+            text = localizedStringResource(StringsR.string.home_retry),
+            onClick = onRetry,
+            modifier = Modifier
+                .focusRequester(retryRequester)
+                .focusProperties { up = upRequester },
+        )
     }
 }
 
