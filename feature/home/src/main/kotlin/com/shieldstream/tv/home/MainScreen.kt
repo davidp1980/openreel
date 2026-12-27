@@ -190,7 +190,7 @@ fun MainScreen(
                         .padding(top = if (isBrowseTab) 0.dp else TopNavHeight)
                         .onBackKey(enabled = true) { focusOrRevealNav() }
                         .focusProperties {
-                            onExit = {
+                            this.onExit = {
                                 if (requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right) {
                                     cancelFocusChange()
                                 }
