@@ -2,6 +2,7 @@ package com.shieldstream.tv.ui.component
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -10,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -233,7 +233,7 @@ class TopNavBarFocusTest {
                         .size(200.dp)
                         .testTag("content")
                         .focusRequester(contentRequester)
-                        .focusTarget(),
+                        .focusable(),
                 )
             }
         }
