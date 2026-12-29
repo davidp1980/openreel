@@ -351,6 +351,7 @@ class SourceFailoverControllerTest {
             StringsR.string.player_no_supported_audio_trying_another_source -> "switching audio"
             StringsR.string.player_this_source_has_no_supported_audio -> "no supported audio"
             StringsR.string.player_that_source_doesn_t_have_the_episode -> "missing episode"
+            StringsR.string.player_the_addon_couldn_t_find_this_source -> "missing source"
             StringsR.string.player_source_open_error -> "open ${formatArgs[0]}"
             else -> "text $id"
         }

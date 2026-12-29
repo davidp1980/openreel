@@ -659,6 +659,7 @@ class PlayerViewModelTest {
             hdrType = HdrType.SDR,
             sizeBytes = 4_000_000_000L,
             seeders = 10,
+            isCached = true,
             resolveUrl = "https://resolve.test/slate",
         )
         every { resolve.invoke(any()) } returns flowOf(ResolveState.Ready("https://example.test/slate.mp4"))
@@ -673,13 +674,14 @@ class PlayerViewModelTest {
             progressKey = "movie:1",
             media = PlaybackMedia(MediaType.MOVIE, "tt1", "Movie", "Movie", 2020),
         )
+        val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
         val vm = PlayerViewModel(
             media3Factory = mockk<Media3Factory>(relaxed = true) {
                 every { createPlayer(any(), any(), any(), any()) } answers { players.create() }
             },
             playbackPolicies = mockk<PlaybackPolicyProvider> {
-                every { resolve(any(), any(), any()) } returns PlaybackPolicy(15, 40, 2_500, 3_000, 16 * 1024 * 1024, 0, false)
-                every { automatic() } returns PlaybackPolicy(15, 40, 2_500, 3_000, 16 * 1024 * 1024, 0, false)
+                every { resolve(any(), any(), any()) } returns policy
+                every { automatic() } returns policy
             },
             resolveStreamUseCase = resolve,
             settings = fixture.settings,

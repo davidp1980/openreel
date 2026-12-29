@@ -138,8 +138,8 @@ class ResolveStreamUseCaseTest {
         fixture.allDebridTorrents.currentInfo = info(
             status = RdTorrentInfo.STATUS_DOWNLOADED,
             files = listOf(
-                file(id = 1, name = "Show.S01E01.mkv", sizeBytes = 5_000_000_000L, selected = true).copy(link = "ad-e1"),
-                file(id = 2, name = "Show.S01E02.mkv", sizeBytes = 1_000_000_000L, selected = true).copy(link = "ad-e2"),
+                file(id = 1, name = "Show.S01E01.mkv", selected = true).copy(sizeBytes = 5_000_000_000L, link = "ad-e1"),
+                file(id = 2, name = "Show.S01E02.mkv", selected = true).copy(sizeBytes = 1_000_000_000L, link = "ad-e2"),
             ),
         )
 

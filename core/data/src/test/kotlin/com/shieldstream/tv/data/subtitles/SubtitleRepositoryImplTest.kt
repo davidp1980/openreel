@@ -11,10 +11,11 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okio.Buffer
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -33,7 +35,10 @@ class SubtitleRepositoryImplTest {
     @Test
     fun `search throws IOException when a provider fails and no subtitles were returned`() = runTest {
         val context: Context = ApplicationProvider.getApplicationContext()
-        val http = SubtitleHttp(OkHttpClient())
+        val texts = mockk<Texts>(relaxed = true) {
+            every { get(any()) } returns "Not responding right now"
+        }
+        val http = SubtitleHttp(OkHttpClient(), texts)
         val failingProvider = mockk<OpenSubtitlesComProvider> {
             every { name } returns "OpenSubtitles.com"
             every { enabled } returns true
@@ -47,9 +52,6 @@ class SubtitleRepositoryImplTest {
         val disabledSubDl = mockk<SubDlProvider> {
             every { name } returns "SubDL"
             every { enabled } returns false
-        }
-        val texts = mockk<Texts>(relaxed = true) {
-            every { get(any()) } returns "Not responding right now"
         }
         val repository = SubtitleRepositoryImpl(context, http, failingProvider, emptyProvider, disabledSubDl, texts)
 
@@ -66,7 +68,6 @@ class SubtitleRepositoryImplTest {
     @Test
     fun `download unpacks Latin-1 ZIP entry names containing tilde or accents`() = runTest {
         val context: Context = ApplicationProvider.getApplicationContext()
-        val server = MockWebServer()
         val zipBytes = ByteArrayOutputStream().use { out ->
             ZipOutputStream(out, Charsets.ISO_8859_1).use { zip ->
                 zip.putNextEntry(ZipEntry("Señor_Año_Español.srt"))
@@ -75,43 +76,55 @@ class SubtitleRepositoryImplTest {
             }
             out.toByteArray()
         }
-        server.enqueue(MockResponse().setBody(Buffer().write(zipBytes)))
-        server.start()
-        try {
-            val http = SubtitleHttp(OkHttpClient())
-            val openSubtitlesCom = mockk<OpenSubtitlesComProvider> {
-                every { name } returns "OpenSubtitles.com"
-                every { enabled } returns false
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(zipBytes.toResponseBody("application/zip".toMediaType()))
+                    .build()
             }
-            val openSubtitles = mockk<OpenSubtitlesProvider> {
-                every { name } returns "OpenSubtitles"
-                every { enabled } returns false
-            }
-            val subDl = mockk<SubDlProvider> {
-                every { name } returns "SubDL"
-                every { enabled } returns false
-            }
-            val texts = mockk<Texts>(relaxed = true)
-            val repository = SubtitleRepositoryImpl(context, http, openSubtitlesCom, openSubtitles, subDl, texts)
-            val sub = ExternalSubtitle(
-                provider = "Other",
-                id = "latin1-zip",
-                language = "es",
-                release = "Movie",
-                downloadUrl = server.url("/sub.zip").toString(),
-            )
-
-            val downloaded = repository.download(sub, query())
-
-            assertEquals("application/x-subrip", downloaded.mimeType)
-            assertTrue(java.io.File(downloaded.path).readText().contains("Hola"))
-        } finally {
-            server.shutdown()
+            .build()
+        val texts = mockk<Texts>(relaxed = true)
+        val http = SubtitleHttp(client, texts)
+        val openSubtitlesCom = mockk<OpenSubtitlesComProvider> {
+            every { name } returns "OpenSubtitles.com"
+            every { enabled } returns false
         }
+        val openSubtitles = mockk<OpenSubtitlesProvider> {
+            every { name } returns "OpenSubtitles"
+            every { enabled } returns false
+        }
+        val subDl = mockk<SubDlProvider> {
+            every { name } returns "SubDL"
+            every { enabled } returns false
+        }
+        val repository = SubtitleRepositoryImpl(context, http, openSubtitlesCom, openSubtitles, subDl, texts)
+        val sub = ExternalSubtitle(
+            provider = "Other",
+            id = "latin1-zip",
+            release = "Movie",
+            language = "es",
+            hearingImpaired = false,
+            downloadUrl = "https://subs.test/sub.zip",
+        )
+
+        val downloaded = repository.download(sub, query())
+
+        assertEquals("application/x-subrip", downloaded.mimeType)
+        assertTrue(File(downloaded.path).readText().contains("Hola"))
     }
 
     private fun query() = SubtitleQuery(
-        media = PlaybackMedia(type = MediaType.MOVIE, title = "Movie", imdbId = "tt1"),
+        media = PlaybackMedia(
+            type = MediaType.MOVIE,
+            imdbId = "tt1",
+            title = "Movie",
+            originalTitle = "Movie",
+            year = 2024,
+        ),
         language = "es",
         fileName = "Movie.2024.1080p.mkv",
     )
