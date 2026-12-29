@@ -25,4 +25,21 @@ class WatchProgressTest {
         assertTrue(WatchProgress(positionMs = 15 * 60_000L, durationMs = 50 * 60_000L, updatedAt = 1L).countsForRecommendations)
         assertTrue(WatchProgress(positionMs = 30 * 60_000L, durationMs = 120 * 60_000L, updatedAt = 1L).countsForRecommendations)
     }
+
+    @Test
+    fun `finishedBefore keeps watched status while allowing rewatch resume`() {
+        val midRewatch = WatchProgress(
+            positionMs = 120_000L,
+            durationMs = 3_600_000L,
+            updatedAt = 2L,
+            finishedBefore = true,
+        )
+        assertTrue(midRewatch.isWatched)
+        assertTrue(midRewatch.isResumable)
+        assertTrue(midRewatch.countsForRecommendations)
+
+        val finishedAgain = midRewatch.copy(positionMs = 3_500_000L)
+        assertTrue(finishedAgain.isWatched)
+        assertFalse(finishedAgain.isResumable)
+    }
 }

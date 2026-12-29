@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.0.82] - 2026-12-29
+
+### Fixed
+
+- **Keystore recovery (`TokenStore`):** retry opening `EncryptedSharedPreferences` and reset the unreadable encrypted store instead of crashing on every startup if the Android Keystore becomes corrupted.
+- **MP4 buffering with interleaved audio/video (`OverflowLoadControl`, `Media3Factory`):** subclass `DefaultLoadControl` to allow temporary overflow loading up to 2× target buffer (capped at 40% of JVM max heap) while less than 15 s of combined audio/video is buffered.
+- **HDR and resolution detection (`HdrType`, `Quality`):** stop classifying audio tags (`Dolby Atmos`, `Dolby Digital`, `Dolby TrueHD`) as Dolby Vision or `HDRip`/`HDRezka` as HDR10; classify `1080p UHD BluRay` and `Wolfmax4k 1080p` as `1080p`, ignore `224kbps` and substring `sd` false positives, and recognize `480p`/`576p`/`DVDRip`/`XviD` as `SD`.
+- **Season pack episode selection (`EpisodeNames`, `ResolveStreamUseCase`, `CatalogRepositoryImpl`):** avoid matching audio channel tags (`DDP5.1`, `2.0`, `7.1`) as episodes, recognize `T02E04`/`Cap.305`/`Temporada X Capítulo Y`, scope loose episode numbers to matching season folders, fail instead of playing the largest unrelated episode from multi-file packs, and validate season ranges/explicit seasons so `S02 Complete` is rejected when searching season 1.
+- **Popular TV filtering (`CatalogRepositoryImpl`):** exclude News (`10763`), Soap (`10766`), and Talk (`10767`) genres from popular TV rows.
+- **Open-ended skip segments & malformed credits (`IntroDbRepository`, `PlayerViewModel`):** ignore `intro`/`recap` segments without an end timestamp and ignore `outro`/`post_credits` markers in the first half of playback.
+- **Unaired next episode guards (`DetailsViewModel`, `CatalogRepositoryImpl`):** propagate season premiere dates and prevent `nextEpisodeAfter` and post-watch auto-advance from pointing to unaired future episodes or seasons.
+- **Preserve watched state on rewatch (`WatchProgress`, `WatchProgressRepositoryImpl`):** keep `isWatched = true` while allowing `isResumable = true` during rewatches, and restore watched state when removing a rewatched item from Continue Watching (backwards-compatible `"w"` prefix).
+- **Addon error slate protection (`SourceFailoverController`, `PlayerViewModel`):** reject impossible-bitrate error slates even on the last source and prevent them from saving progress, marking watched, or scrobbling to Trakt.
+- **Credits Trakt scrobble & expired debrid link renewal (`PlayerViewModel`):** send `ScrobbleAction.STOP` when stopping during credits (`>= 93%`), and automatically re-resolve the same source at the current position on `ERROR_CODE_IO_BAD_HTTP_STATUS` after playback has started.
+- **New Episodes candidate slots (`NewEpisodes`):** reserve slots for followed and My List shows so large Trakt watch histories cannot evict them from the candidate cap.
+- **External subtitle archive & search reliability (`SubtitleRepositoryImpl`, `SubtitleCoordinator`):** read ZIP entry names with ISO-8859-1 on API 24+ so Spanish names (`ñ`/accents) unpack cleanly, detect GZIP subtitle extensions, reuse `EpisodeNames.pick` inside archives, report provider failures/timeouts via `IOException` when no subtitles are returned, deduplicate non-hash `OpenSubtitles.com` results already returned by the Stremio `OpenSubtitles` addon, and trigger full external subtitle search when only forced embedded subtitles exist for foreign audio.
+
+### Improved
+
+- **Instant Details preview (`DetailsViewModel`):** render the selected catalog item immediately for adult profiles while full TMDB details load in the background, keeping kids profiles gated on age rating.
+
 ## [1.0.81] - 2026-12-27
 
 ### Added

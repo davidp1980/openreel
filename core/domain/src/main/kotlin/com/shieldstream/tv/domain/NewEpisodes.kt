@@ -28,7 +28,11 @@ object NewEpisodes {
             .sortedByDescending { it.value.updatedAt }
             .mapNotNull { (key, _) -> key.split(':').getOrNull(1) }
         val listedShows = myList.filter { it.type == MediaType.TV }.map { it.id }
-        return (watchedShows + followedShowIds + listedShows).distinct().take(maxItems)
+        val ordered = (watchedShows + followedShowIds + listedShows).distinct()
+        // Reserve slots for followed and My List shows so large Trakt history cannot evict them.
+        val explicit = (followedShowIds + listedShows).distinct()
+        val keep = (explicit + ordered).distinct().take(maxItems).toSet()
+        return ordered.filter { it in keep }
     }
 
     fun dateWindow(now: Long): Pair<String, String> {

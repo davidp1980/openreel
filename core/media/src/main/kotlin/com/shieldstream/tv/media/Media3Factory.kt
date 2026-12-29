@@ -97,17 +97,15 @@ class Media3Factory @Inject constructor(
             )
         }
 
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                /* minBufferMs */ policy.minBufferSeconds * 1000,
-                /* maxBufferMs */ policy.maxBufferSeconds * 1000,
-                /* bufferForPlaybackMs */ policy.bufferForPlaybackMs,
-                /* bufferForPlaybackAfterRebufferMs */ policy.bufferForPlaybackAfterRebufferMs,
-            )
-            .setBackBuffer(/* durationMs */ policy.backBufferMs, /* retainAfterEnd */ false)
-            .setTargetBufferBytes(policy.targetBufferBytes)
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .build()
+        val loadControl = OverflowLoadControl(
+            minBufferMs = policy.minBufferSeconds * 1000,
+            maxBufferMs = policy.maxBufferSeconds * 1000,
+            bufferForPlaybackMs = policy.bufferForPlaybackMs,
+            bufferForPlaybackAfterRebufferMs = policy.bufferForPlaybackAfterRebufferMs,
+            targetBufferBytes = policy.targetBufferBytes,
+            backBufferMs = policy.backBufferMs,
+            hardCapBytes = OverflowLoadControl.hardCapFor(policy.targetBufferBytes),
+        )
 
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, LenientExtractorsFactory())
             .setLoadErrorHandlingPolicy(StreamingLoadErrorHandlingPolicy())

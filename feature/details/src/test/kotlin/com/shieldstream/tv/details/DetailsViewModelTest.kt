@@ -828,6 +828,82 @@ class DetailsViewModelTest {
             ),
         )
     }
+
+    @Test
+    fun `adult profile renders catalog item preview immediately while details load`() = runTest {
+        val deferred = CompletableDeferred<CatalogDetails>()
+        val item = CatalogItem(
+            id = "99",
+            imdbId = "tt99",
+            type = MediaType.MOVIE,
+            title = "Instant Movie",
+            overview = "Overview",
+            posterUrl = null,
+            backdropUrl = null,
+            year = 2025,
+            rating = null,
+        )
+        val catalog = mockk<CatalogRepository>()
+        coEvery { catalog.getDetails(item) } coAnswers { deferred.await() }
+        coEvery { catalog.getStreams(item, null) } returns flowOf(StreamResults(emptyList()))
+        val holder = SelectedContentHolder().apply { selectItem(item) }
+        val viewModel = viewModel(catalog, holder)
+
+        val preview = viewModel.uiState.value as DetailsUiState.Content
+        assertTrue(preview.preview)
+        assertEquals("Instant Movie", preview.details.item.title)
+
+        deferred.complete(CatalogDetails(item = item, runtimeMinutes = 110))
+        testScheduler.advanceUntilIdle()
+
+        val loaded = viewModel.uiState.value as DetailsUiState.Content
+        assertFalse(loaded.preview)
+        assertEquals(110, loaded.details.runtimeMinutes)
+    }
+
+    @Test
+    fun `next episode skips unaired future episode and unaired next season`() = runTest {
+        val item = CatalogItem(
+            id = "50",
+            imdbId = "tt50",
+            type = MediaType.TV,
+            title = "Future Show",
+            overview = "",
+            posterUrl = null,
+            backdropUrl = null,
+            year = 2026,
+            rating = null,
+        )
+        val aired = Episode(1, 1, "Pilot", "", null, 45, airDate = "2020-01-01")
+        val unaired = Episode(1, 2, "Unaired", "", null, 45, airDate = "2099-01-01")
+        val catalog = mockk<CatalogRepository>()
+        coEvery { catalog.getDetails(item) } returns CatalogDetails(
+            item = item,
+            seasons = listOf(
+                Season(1, "Season 1", 2, airDate = "2020-01-01"),
+                Season(2, "Season 2", 1, airDate = "2099-06-01"),
+            ),
+        )
+        coEvery { catalog.getEpisodes(item, 1) } returns listOf(aired, unaired)
+        coEvery { catalog.getStreams(item, any()) } returns flowOf(StreamResults(listOf(source(aired))))
+        val progress = MutableStateFlow<Map<String, WatchProgress>>(emptyMap())
+        val watchProgress = mockk<WatchProgressRepository>(relaxed = true) {
+            every { this@mockk.progress } returns progress
+            every { get(any()) } returns null
+        }
+        val holder = SelectedContentHolder().apply { selectItem(item) }
+        val viewModel = viewModel(catalog, holder, watchProgress = watchProgress)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.playEpisode(aired)
+        testScheduler.advanceUntilIdle()
+        assertNull(holder.playback.value?.next)
+
+        // Marking the aired episode watched must not auto-select the unaired next episode.
+        progress.value = mapOf(WatchProgress.episodeKey("50", 1, 1) to WatchProgress(1000L, 1000L, updatedAt = 1L))
+        testScheduler.advanceUntilIdle()
+        assertEquals(aired, (viewModel.uiState.value as DetailsUiState.Content).selectedEpisode)
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

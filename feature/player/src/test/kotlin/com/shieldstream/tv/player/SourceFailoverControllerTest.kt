@@ -120,6 +120,28 @@ class SourceFailoverControllerTest {
     }
 
     @Test
+    fun `last source error slate returns FatalError when claimed bitrate is impossible`() = runTest {
+        val fixture = Fixture(
+            listOf(source(id = "slate", resolveUrl = "https://resolve.test", sizeBytes = 4_000_000_000L)),
+        )
+        fixture.controller.resolve(0).toList()
+
+        val action = fixture.controller.checkErrorSlate(10_000L)
+
+        assertEquals(SourceFailoverAction.FatalError("missing source"), action)
+    }
+
+    @Test
+    fun `last source allows legitimate short video with plausible bitrate`() = runTest {
+        val fixture = Fixture(
+            listOf(source(id = "short", resolveUrl = "https://resolve.test", sizeBytes = 150_000_000L)),
+        )
+        fixture.controller.resolve(0).toList()
+
+        assertNull(fixture.controller.checkErrorSlate(60_000L))
+    }
+
+    @Test
     fun `open errors fail over only before playback has started`() = runTest {
         val fixture = Fixture(listOf(source(id = "first"), source(id = "second")))
         fixture.controller.resolve(0).toList()

@@ -61,6 +61,7 @@ import com.shieldstream.tv.model.SubtitleAppearance
 import com.shieldstream.tv.model.SubtitlePreference
 import com.shieldstream.tv.model.VideoBitrateMeter
 import com.shieldstream.tv.model.VideoFit
+import com.shieldstream.tv.model.WatchProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
@@ -347,6 +348,9 @@ class PlayerViewModel @Inject constructor(
     private var playbackRetries = 0
     private var castellanoAudioChecked = false
     private var rememberedTracksApplied = false
+    private var errorSlate = false
+    private var lastLinkRenewalMs = 0L
+    private var renewedLinkPositionMs: Long? = null
 
     private var saverJob: Job? = null
 
@@ -507,6 +511,7 @@ class PlayerViewModel @Inject constructor(
         resolvedUrl = null
         playingFileName = null
         _fileName.value = null
+        errorSlate = false
         trackSelectionToRestore = null
         playbackRetries = 0
         if (queueSnapshot.isEmpty()) {
@@ -549,6 +554,7 @@ class PlayerViewModel @Inject constructor(
     private fun onSourceReady(event: SourceResolutionEvent.Ready) {
         trace("source_resolved", "attempt=${event.index + 1}")
         resolvedUrl = event.url
+        errorSlate = false
         subtitleCoordinator.onNewSource()
         val source = event.source
         Log.i("PlayerVM", "Fuente ${event.index + 1}/${queueSnapshot.size}: ${(source.fileName ?: source.title).take(120)}")
@@ -567,17 +573,20 @@ class PlayerViewModel @Inject constructor(
         if (!isLive && mediaSnapshot?.type == MediaType.TV && !source.id.startsWith("LOCAL:")) {
             trackMemoryKey?.let { trackMemory.saveSource(it, SourceMemory.signature(source)) }
         }
-        trackSelectionToRestore = null // Es otra fuente: las pistas de la anterior no aplican.
+        val renewedPos = renewedLinkPositionMs.also { renewedLinkPositionMs = null }
+        if (renewedPos == null) {
+            trackSelectionToRestore = null // New source: previous track overrides no longer apply.
+        }
         castellanoAudioChecked = false
         if (isLive) {
             launchPlayer(event.url, startPositionMs = C.TIME_UNSET)
             _uiState.value = PlayerUiState.Playing
             return
         }
-        val resumeAt = savedResumePosition()
+        val resumeAt = renewedPos ?: savedResumePosition()
         launchPlayer(event.url, startPositionMs = resumeAt)
-        if (resumeAt > 0) _notice.value = texts.get(StringsR.string.player_resume_from, formatTime(resumeAt))
-        if (event.index > 0) _notice.value = texts.get(StringsR.string.player_switched_source, describeSource(source))
+        if (renewedPos == null && resumeAt > 0) _notice.value = texts.get(StringsR.string.player_resume_from, formatTime(resumeAt))
+        if (renewedPos == null && event.index > 0) _notice.value = texts.get(StringsR.string.player_switched_source, describeSource(source))
         _uiState.value = PlayerUiState.Playing
         startProgressSaver()
         startSegmentsWatcher()
@@ -703,8 +712,8 @@ class PlayerViewModel @Inject constructor(
             return
         }
         val s = segments
-        val outro = s.outro?.takeIf { it.startMs < duration }
-        val post = s.postCredits?.takeIf { it.startMs < duration }
+        val outro = s.outro?.takeIf { it.startMs < duration && it.startMs >= duration / 2 }
+        val post = s.postCredits?.takeIf { it.startMs < duration && it.startMs >= duration / 2 }
         val outroEnd = outro?.endMs?.coerceAtMost(duration)
         val (cardFrom, autoAt) = when {
             post != null -> maxOf(post.endMs.coerceAtMost(duration), outro?.startMs ?: 0L) to duration
@@ -815,9 +824,29 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun checkErrorSlate(player: ExoPlayer): Boolean {
-        val action = sourceFailover.checkErrorSlate(player.duration) ?: return false
-        switchSource(player, action)
+        when (val action = sourceFailover.checkErrorSlate(player.duration) ?: return false) {
+            is SourceFailoverAction.SwitchSource -> switchSource(player, action)
+            is SourceFailoverAction.FatalError -> {
+                errorSlate = true
+                player.pause()
+                sourceFailed(action.message)
+            }
+            else -> return false
+        }
         return true
+    }
+
+    private fun renewLink(player: ExoPlayer) {
+        Log.i("PlayerVM", "Debrid link expired; re-resolving current source")
+        lastLinkRenewalMs = android.os.SystemClock.elapsedRealtime()
+        renewedLinkPositionMs = player.currentPosition
+        trackSelectionToRestore = player.trackSelectionParameters
+        _notice.value = texts.get(StringsR.string.player_reconnecting)
+        switchJob?.cancel()
+        switchJob = null
+        releaseActivePlayer()
+        resolvedUrl = null
+        playFrom(sourceFailover.queueIndex)
     }
 
     private fun switchSource(
@@ -880,7 +909,7 @@ class PlayerViewModel @Inject constructor(
     private var lastScrobble: ScrobbleAction? = null
 
     private fun scrobble(action: ScrobbleAction, fraction: Float? = null) {
-        if (isLive) return
+        if (isLive || errorSlate) return
         val key = progressKey ?: return
         if (action == lastScrobble) return
         val value = fraction ?: _player.value?.let { p ->
@@ -891,7 +920,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun saveProgress() {
-        if (isLive) return
+        if (isLive || errorSlate) return
         val key = progressKey ?: return
         val p = _player.value ?: return
         val duration = p.duration
@@ -927,7 +956,11 @@ class PlayerViewModel @Inject constructor(
         playerCreationJob = null
         earlyPreparationPending = null
         saveProgress()
-        scrobble(ScrobbleAction.PAUSE)
+        // Pressing Home during credits counts as watched; Trakt rejects PAUSE that close to the end.
+        val finished = !isLive && _player.value?.let {
+            it.duration > 0 && it.currentPosition.toFloat() / it.duration >= WatchProgress.WATCHED_FRACTION
+        } == true
+        scrobble(if (finished) ScrobbleAction.STOP else ScrobbleAction.PAUSE)
         _player.value?.let { p ->
             resumePositionMs = p.currentPosition
             trackSelectionToRestore = p.trackSelectionParameters
@@ -1134,6 +1167,7 @@ class PlayerViewModel @Inject constructor(
                         if (!isLive && checkErrorSlate(player)) return
                     }
                     if (playbackState == Player.STATE_ENDED && !isLive) {
+                        if (errorSlate) return
                         markCurrentFinished()
                         scrobble(ScrobbleAction.STOP, fraction = 1f)
                         if (sleepTimerControl.endsWithEpisode) {
@@ -1175,6 +1209,15 @@ class PlayerViewModel @Inject constructor(
                             switchSource(player, action)
                             return
                         }
+                    }
+                    // Debrid links expire after long pauses or backgrounding; re-resolve the same source in place.
+                    if (!isLive &&
+                        error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS &&
+                        sourceFailover.everPlayed &&
+                        android.os.SystemClock.elapsedRealtime() - lastLinkRenewalMs > LINK_RENEWAL_GAP_MS
+                    ) {
+                        renewLink(player)
+                        return
                     }
                     if (isLive && isHttp403(error)) {
                         _uiState.value = PlayerUiState.Error(texts.get(StringsR.string.player_live_geo_blocked))
@@ -1322,6 +1365,7 @@ class PlayerViewModel @Inject constructor(
         const val ZAP_DEBOUNCE_MS = 300L
         const val MAX_PLAYBACK_RETRIES = 2
         const val AUDIO_SWITCH_GAP_MS = 120L
+        const val LINK_RENEWAL_GAP_MS = 30_000L
         val PLAYBACK_SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
         val CASTELLANO_TRACK_REGEX = Regex("""(?i)(\bcastellano\b|\beuropean\b|\bspain\b|\bespa[ñn]a\b|\biberia\b|\bes-es\b)""")
         val LATINO_TRACK_REGEX = Regex("""(?i)(\blatino\b|\blatin\b|\blatam\b|\bm[eé]xico\b|\bes-419\b|\bes-mx\b)""")

@@ -2,10 +2,12 @@ package com.shieldstream.tv.data.security
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.shieldstream.tv.domain.ApiService
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.KeyStore
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,19 +16,41 @@ import javax.inject.Singleton
 class TokenStore @Inject constructor(
     @ApplicationContext context: Context,
 ) {
-    private val prefs: SharedPreferences = try {
+    private val prefs: SharedPreferences = open(context)
+
+    /**
+     * Android's keystore can become unreadable (e.g. after a system update). Retry opening first;
+     * if decryption still fails, reset the encrypted store so the app opens and prompts for keys again.
+     */
+    private fun open(context: Context): SharedPreferences {
+        repeat(OPEN_RETRIES) {
+            runCatching { return create(context) }
+                .onFailure { Log.w(TAG, "Failed to open secure credential store: ${it.javaClass.simpleName}") }
+            Thread.sleep(OPEN_RETRY_MS)
+        }
+        Log.e(TAG, "Secure credential store unreadable; recreating from scratch")
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        runCatching {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+        }
+        return try {
+            create(context)
+        } catch (e: Exception) {
+            throw IllegalStateException("Secure credential storage is unavailable on this device", e)
+        }
+    }
+
+    private fun create(context: Context): SharedPreferences {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
-        EncryptedSharedPreferences.create(
+        return EncryptedSharedPreferences.create(
             context,
             PREFS_NAME,
             masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
-    } catch (e: Exception) {
-        throw IllegalStateException("Secure credential storage is unavailable on this device", e)
     }
 
     private val memory = ConcurrentHashMap<String, String>()
@@ -72,6 +96,9 @@ class TokenStore @Inject constructor(
             ApiService.OFFCLOUD -> "offcloud_key"
             ApiService.OPENSUBTITLES -> OPENSUBTITLES_KEY
         }
+        private const val TAG = "TokenStore"
+        private const val OPEN_RETRIES = 3
+        private const val OPEN_RETRY_MS = 150L
         private const val PREFS_NAME = "secure_prefs"
         private const val NONE = "\u0000"
     }

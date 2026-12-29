@@ -9,14 +9,22 @@ enum class Quality(val rank: Int, val label: String) {
     UHD_2160(5, "4K");
 
     companion object {
+        // Match "4k" without matching the tail of bitrates like "224kbps".
+        private val FOUR_K = Regex("(?<!\\d)4k(?!b)")
+        private val SD_REGEX = Regex("(?<![a-z0-9])(sd|480p?|576p?|dvdrip|dvd5|dvd9|xvid)(?![a-z0-9])")
+
         fun fromName(name: String?): Quality {
-            val n = name?.lowercase() ?: return UNKNOWN
+            // Strip "wolfmax4k" site tag so its 1080p releases are not misclassified as 4K.
+            val n = name?.lowercase()?.replace("wolfmax4k", "") ?: return UNKNOWN
             return when {
-                n.contains("2160") || n.contains("4k") || n.contains("uhd") -> UHD_2160
+                n.contains("2160") -> UHD_2160
                 n.contains("1440") -> QHD_1440
+                // Check 1080 before 4K/UHD because "1080p.UHD.BluRay" is a 1080p encode.
                 n.contains("1080") -> FHD_1080
+                n.contains("720p") -> HD_720
+                FOUR_K.containsMatchIn(n) || n.contains("uhd") -> UHD_2160
                 n.contains("720") -> HD_720
-                n.contains("sd") -> SD
+                SD_REGEX.containsMatchIn(n) -> SD
                 else -> UNKNOWN
             }
         }

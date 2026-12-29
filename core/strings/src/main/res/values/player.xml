@@ -5,6 +5,7 @@
     <string name="player_next_episode">Next episode</string>
     <string name="player_pause">Pause</string>
     <string name="player_play">Play</string>
+    <string name="player_reconnecting">Reconnecting…</string>
     <string name="player_ok_jump_here_back_return">OK jump here · Back return</string>
     <string name="player_ok_pause_seek_audio_subtitles">OK pause · ◀ ▶ seek · ▼ Audio &amp; subtitles</string>
     <string name="player_ok_pause_10_s_audio_subtitles">OK pause · ◀ ▶ 10 s · ▼ Audio &amp; subtitles</string>

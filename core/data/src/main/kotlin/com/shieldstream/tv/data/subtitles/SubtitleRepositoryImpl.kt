@@ -2,14 +2,17 @@ package com.shieldstream.tv.data.subtitles
 
 import com.shieldstream.tv.strings.R as StringsR
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.shieldstream.tv.domain.SubtitleRepository
+import com.shieldstream.tv.model.EpisodeNames
 import com.shieldstream.tv.model.ExternalSubtitle
 import com.shieldstream.tv.model.SubtitleFile
 import com.shieldstream.tv.strings.Texts
 import com.shieldstream.tv.strings.subtitleLanguage
 import com.shieldstream.tv.model.SubtitleQuery
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -19,6 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
@@ -60,19 +64,32 @@ class SubtitleRepositoryImpl @Inject constructor(
     private val providers: List<SubtitleProvider> = listOf(openSubtitlesCom, openSubtitles, subDl)
 
     override suspend fun search(query: SubtitleQuery): List<ExternalSubtitle> = coroutineScope {
-        providers
+        val answers = providers
             .filter { it.enabled }
             .map { provider ->
                 async {
-                    withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
-                        runCatching { provider.search(query) }
-                            .onFailure { Log.w(TAG, "${provider.name}: ${it.message}") }
-                            .getOrDefault(emptyList())
-                    }.orEmpty()
+                    val found = withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+                        try {
+                            provider.search(query)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "${provider.name}: ${e.message}")
+                            null
+                        }
+                    }
+                    provider.name to found
                 }
             }
             .awaitAll()
-            .flatten()
+        // Report "no subtitles" only when every enabled provider actually responded empty.
+        if (answers.all { it.second.isNullOrEmpty() }) {
+            answers.firstOrNull { it.second == null }?.let { (name, _) ->
+                throw IOException("$name: ${texts.get(StringsR.string.data_not_responding_right_now)}")
+            }
+        }
+        answers
+            .flatMap { it.second.orEmpty() }
             .filterNot { sub -> hasConflictingLanguageName(sub.language, sub.release) }
             .map { sub ->
                 val score = if (sub.release.isNotBlank() && query.fileName != null) {
@@ -83,6 +100,11 @@ class SubtitleRepositoryImpl @Inject constructor(
                 sub.copy(matchScore = score)
             }
             .distinctBy { it.provider to it.id }
+            // Prefer the Stremio OpenSubtitles addon over OpenSubtitles.com when both carry the same release to save API quota.
+            .let { all ->
+                val viaAddon = all.filter { it.provider == "OpenSubtitles" }.mapTo(HashSet()) { it.release.lowercase() }
+                all.filterNot { it.provider == "OpenSubtitles.com" && !it.hashMatch && it.release.lowercase() in viaAddon }
+            }
             .sortedWith(
                 compareByDescending<ExternalSubtitle> { it.hashMatch }
                     .thenBy { hasPartMismatch(it.release, query.fileName) }
@@ -123,12 +145,17 @@ class SubtitleRepositoryImpl @Inject constructor(
             )
         }
 
+    // Many Spanish subtitle ZIPs store entry names in Latin-1 ("Señor…"); UTF-8 decoding rejects them.
+    private fun zipStream(raw: ByteArray): ZipInputStream =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ZipInputStream(ByteArrayInputStream(raw), Charsets.ISO_8859_1)
+        else ZipInputStream(ByteArrayInputStream(raw))
+
     private fun unpack(raw: ByteArray, query: SubtitleQuery): Pair<ByteArray, String> {
         if (raw.size > 4 && raw[0] == 'P'.code.toByte() && raw[1] == 'K'.code.toByte()) {
             val candidates = mutableListOf<Pair<String, ByteArray>>()
             var entries = 0
             var totalBytes = 0
-            ZipInputStream(ByteArrayInputStream(raw)).use { zip ->
+            zipStream(raw).use { zip ->
                 generateSequence { zip.nextEntry }.forEach { entry ->
                     entries++
                     check(entries <= SubtitleLimits.ARCHIVE_ENTRIES) {
@@ -160,9 +187,10 @@ class SubtitleRepositoryImpl @Inject constructor(
             return chosen.second to chosen.first.substringAfterLast('.').lowercase()
         }
         if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) {
-            return GZIPInputStream(ByteArrayInputStream(raw)).use {
+            val bytes = GZIPInputStream(ByteArrayInputStream(raw)).use {
                 it.readBounded(SubtitleLimits.SUBTITLE_BYTES)
-            } to "srt"
+            }
+            return bytes to guessExtension(bytes)
         }
         check(raw.size <= SubtitleLimits.SUBTITLE_BYTES) {
             texts.get(StringsR.string.data_the_subtitle_is_too_large)
@@ -173,11 +201,7 @@ class SubtitleRepositoryImpl @Inject constructor(
     private fun episodeMatch(candidates: List<Pair<String, ByteArray>>, query: SubtitleQuery): Pair<String, ByteArray>? {
         val s = query.media.season ?: return null
         val e = query.media.episode ?: return null
-        val patterns = listOf(
-            Regex("s0*${s}e0*${e}(?!\\d)", RegexOption.IGNORE_CASE),
-            Regex("(?<!\\d)0*${s}x0*${e}(?!\\d)", RegexOption.IGNORE_CASE),
-        )
-        return candidates.firstOrNull { (name, _) -> patterns.any { it.containsMatchIn(name) } }
+        return EpisodeNames.pick(candidates.map { it.first }, s, e)?.let(candidates::get)
     }
 
     private fun guessExtension(bytes: ByteArray): String {

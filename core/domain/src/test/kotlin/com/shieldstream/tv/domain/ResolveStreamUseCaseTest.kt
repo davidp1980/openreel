@@ -113,6 +113,42 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun `season pack selects Cap 305 and ignores DDP5_1 false positives`() = runTest {
+        val fixture = Fixture()
+        fixture.selectedDebrid.value = DebridService.ALLDEBRID
+        fixture.allDebridTorrents.currentInfo = info(
+            status = RdTorrentInfo.STATUS_DOWNLOADED,
+            files = listOf(
+                file(id = 1, name = "Show.S01E01.DDP5.1.mkv", selected = true).copy(link = "ad-ddp"),
+                file(id = 2, name = "Show.Cap.305.mkv", selected = true).copy(link = "ad-cap305"),
+            ),
+        )
+
+        val ddpMismatch = fixture.useCase(source(season = 5, episode = 1)).toList()
+        assertTrue(ddpMismatch.last() is ResolveState.Failed)
+
+        val capMatch = fixture.useCase(source(season = 3, episode = 5)).toList()
+        assertEquals(ResolveState.Ready("unrestricted:ad-cap305"), capMatch.last())
+    }
+
+    @Test
+    fun `season pack missing requested episode fails instead of picking largest file`() = runTest {
+        val fixture = Fixture()
+        fixture.selectedDebrid.value = DebridService.ALLDEBRID
+        fixture.allDebridTorrents.currentInfo = info(
+            status = RdTorrentInfo.STATUS_DOWNLOADED,
+            files = listOf(
+                file(id = 1, name = "Show.S01E01.mkv", sizeBytes = 5_000_000_000L, selected = true).copy(link = "ad-e1"),
+                file(id = 2, name = "Show.S01E02.mkv", sizeBytes = 1_000_000_000L, selected = true).copy(link = "ad-e2"),
+            ),
+        )
+
+        val states = fixture.useCase(source(season = 1, episode = 3)).toList()
+
+        assertTrue(states.last() is ResolveState.Failed)
+    }
+
+    @Test
     fun `uncached AllDebrid magnet is deleted after the cache timeout`() = runTest {
         val fixture = Fixture()
         fixture.selectedDebrid.value = DebridService.ALLDEBRID

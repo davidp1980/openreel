@@ -5,15 +5,21 @@ data class WatchProgress(
     val durationMs: Long,
     val updatedAt: Long,
     val sourceId: String? = null,
+    /** Finished previously: rewatching tracks current position without clearing watched state. */
+    val finishedBefore: Boolean = false,
 ) {
     val fraction: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
-    val isWatched: Boolean
+    private val reachedEnd: Boolean
         get() = durationMs > 0 && fraction >= WATCHED_FRACTION
 
+    val isWatched: Boolean
+        get() = finishedBefore || reachedEnd
+
+    /** In-progress playback, including while rewatching a previously finished title. */
     val isResumable: Boolean
-        get() = !isWatched && positionMs >= MIN_RESUME_MS
+        get() = !reachedEnd && positionMs >= MIN_RESUME_MS
 
     val countsForRecommendations: Boolean
         get() = isWatched || (durationMs > 0 && fraction >= MIN_RECOMMENDATION_FRACTION && positionMs >= MIN_RECOMMENDATION_MS)

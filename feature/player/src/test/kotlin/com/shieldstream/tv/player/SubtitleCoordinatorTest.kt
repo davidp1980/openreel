@@ -425,6 +425,65 @@ class SubtitleCoordinatorTest {
         }
     }
 
+    @Test
+    fun `forced-only embedded subtitle with foreign audio triggers external full subtitle search`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val subtitleFile = File.createTempFile("spanish-full", ".srt").apply {
+            writeText("1\n00:00:01,000 --> 00:00:03,000\nHola\n")
+        }
+        val repository = FakeSubtitleRepository(subtitleFile)
+        val audioFormat = Format.Builder()
+            .setId("en-audio")
+            .setLanguage("en")
+            .setSampleMimeType(MimeTypes.AUDIO_AAC)
+            .build()
+        val forcedSpanish = Format.Builder()
+            .setId("es-forced")
+            .setLanguage("es")
+            .setLabel("Forced")
+            .setSelectionFlags(C.SELECTION_FLAG_FORCED)
+            .setSampleMimeType(MimeTypes.APPLICATION_SUBRIP)
+            .build()
+        val tracks = Tracks(
+            listOf(
+                Tracks.Group(TrackGroup("audio", audioFormat), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(true)),
+                Tracks.Group(TrackGroup("text", forcedSpanish), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(false)),
+            ),
+        )
+        val player = mockk<Player>(relaxed = true) {
+            every { currentTracks } returns tracks
+            every { currentPosition } returns 0L
+        }
+        var parameters = TrackSelectionParameters.DEFAULT
+        every { player.trackSelectionParameters } answers { parameters }
+        every { player.trackSelectionParameters = any() } answers { parameters = firstArg() }
+        val media = PlaybackMedia(MediaType.MOVIE, "tt1", "Movie", "Movie", 2026)
+        val coordinator = SubtitleCoordinator(
+            scope = scope,
+            subtitles = repository,
+            subtitlePreference = SubtitlePreference.SPANISH,
+            texts = mockk<Texts>(relaxed = true),
+            media = { media },
+            playingFileName = { "Movie.2026.mkv" },
+            sourceUrl = { "https://video.test/movie.mkv" },
+            player = { player },
+            notify = {},
+            referenceReader = FakeReferenceReader(null),
+        )
+        try {
+            coordinator.onTracksChanged(player, tracks)
+            withTimeout(5_000) {
+                while (coordinator.activeExternal.value == null) delay(25)
+            }
+            assertEquals("es", repository.lastQuery?.language)
+            assertEquals(1, repository.downloads)
+            assertTrue(parameters.overrides.isNotEmpty())
+        } finally {
+            scope.cancel()
+            subtitleFile.delete()
+        }
+    }
+
     private fun englishTextTracks(): Tracks {
         val format = Format.Builder()
             .setId("english-reference")

@@ -312,6 +312,11 @@ class CatalogRepositoryImpl @Inject constructor(
         }.distinctBy { it.key }
     }
 
+    private suspend fun popularTv(page: Int): List<CatalogItem> =
+        tmdb.popularTv(key, page = page).results
+            .filter { dto -> dto.genre_ids.none { it in EXCLUDED_POPULAR_TV_GENRES } }
+            .map { it.toCatalogItem() }
+
     private fun rowsFor(filter: HomeFilter): List<RowSpec> = when (filter) {
         HomeFilter.ALL -> listOf(
             RowSpec("trending_today", texts.get(StringsR.string.data_trending_today), RowStyle.TOP10) { page ->
@@ -324,7 +329,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 )
             },
             RowSpec("popular_tv", texts.get(StringsR.string.data_popular_tv_shows)) { page ->
-                tmdb.popularTv(key, page = page).results.map { it.toCatalogItem() }
+                popularTv(page)
             },
             RowSpec("popular_movies", texts.get(StringsR.string.data_popular_movies)) { page ->
                 tmdb.popularMovies(key, page = page).results.map { it.toCatalogItem() }
@@ -387,7 +392,7 @@ class CatalogRepositoryImpl @Inject constructor(
         )
         HomeFilter.TV -> listOf(
             RowSpec("t_top10", texts.get(StringsR.string.data_top_10_tv_shows_week), RowStyle.TOP10) { page -> tmdb.trendingTv(key, page = page).results.map { it.toCatalogItem() } },
-            RowSpec("t_popular", texts.get(StringsR.string.data_popular)) { page -> tmdb.popularTv(key, page = page).results.map { it.toCatalogItem() } },
+            RowSpec("t_popular", texts.get(StringsR.string.data_popular)) { page -> popularTv(page) },
             RowSpec("t_drama", texts.get(StringsR.string.category_dramas)) { page -> tmdb.discoverTv(key, "18", page = page).results.map { it.toCatalogItem() } },
             RowSpec("t_crime", texts.get(StringsR.string.data_crime)) { page -> tmdb.discoverTv(key, "80", page = page).results.map { it.toCatalogItem() } },
             RowSpec("t_scifi", texts.get(StringsR.string.data_sci_fi_fantasy)) { page -> tmdb.discoverTv(key, "10765", page = page).results.map { it.toCatalogItem() } },
@@ -677,7 +682,14 @@ class CatalogRepositoryImpl @Inject constructor(
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
                 seasons = d.seasons
                     .filter { it.season_number > 0 && it.episode_count > 0 }
-                    .map { Season(it.season_number, it.name.ifBlank { texts.get(StringsR.string.data_season_name, it.season_number) }, it.episode_count) },
+                    .map {
+                        Season(
+                            number = it.season_number,
+                            name = it.name.ifBlank { texts.get(StringsR.string.data_season_name, it.season_number) },
+                            episodeCount = it.episode_count,
+                            airDate = it.air_date,
+                        )
+                    },
                 latestEpisode = d.last_episode_to_air?.toEpisode(),
                 nextEpisode = d.next_episode_to_air?.toEpisode(),
                 cast = buildCastAndDirectors(
@@ -981,7 +993,6 @@ class CatalogRepositoryImpl @Inject constructor(
         val absolute = if (season != null && episode != null) absoluteEpisode(item, season, episode) else null
         val anime = item.genres.any { it.contains("anim", ignoreCase = true) } || animeSeasons.containsKey(item.key)
         val allQueries = if (absolute != null) queries + "$title ${"%02d".format(absolute)}" else queries
-        val packRx = season?.let { Regex("(?i)(\\bS0*$it\\b(?!\\s*E\\d)|season\\s*0*$it\\b|temporada\\s*0*$it\\b|complete)") }
         var seen = 0
         val titleRx = Regex(
             "^(?:\\[[^\\]]*\\]\\s*)*" + title.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
@@ -1003,7 +1014,7 @@ class CatalogRepositoryImpl @Inject constructor(
             if (absoluteRx?.containsMatchIn(name) == true) return true
             if (!titleRx.containsMatchIn(name)) return false
             if (episodeTag == null) return item.year == null || name.contains(item.year.toString())
-            return name.contains(episodeTag, ignoreCase = true) || packRx?.containsMatchIn(name) == true
+            return name.contains(episodeTag, ignoreCase = true) || (season != null && packCoversSeason(name, season))
         }
         val found = mutableListOf<TorrentioStreamDto>()
         when (p) {
@@ -1288,6 +1299,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
     private companion object {
         val KIDS_GENRES = setOf(16, 10751, 10762)
+        val EXCLUDED_POPULAR_TV_GENRES = setOf(10763, 10766, 10767)
         const val KIDS_DOC_EXCLUDED_MOVIE_GENRES = "80,27,53,10752"
         const val KIDS_DOC_EXCLUDED_TV_GENRES = "80,27,53,10768"
         const val MIN_RECOMMENDATIONS = 10
@@ -1331,3 +1343,20 @@ private const val AGE_CACHE_MS = 24 * 60 * 60 * 1000L
 // Persisted item metadata older than this is refetched in the background while content plays.
 private const val ITEM_REFRESH_MS = 24 * 60 * 60 * 1000L
 private const val MAX_ITEM_REFRESH = 200
+
+private val SEASON_RANGE = Regex(
+    "(?<![a-z0-9])(?:s|seasons?[ ._-]*|temporadas?[ ._-]*)0*(\\d{1,2})[ ._]*(?:-|to|a)[ ._]*(?:s|season[ ._-]*)?0*(\\d{1,2})(?!\\d|\\.\\d|[ ._-]?bit)",
+    RegexOption.IGNORE_CASE,
+)
+private val SEASON = Regex("(?<![a-z0-9])(?:s|season[ ._-]*|temporada[ ._-]*)0*(\\d{1,2})(?!\\d|[ ._-]?e\\d)", RegexOption.IGNORE_CASE)
+
+/**
+ * Checks whether a pack release name covers [season]: "S02", "S01-S05", "Season 2", etc.
+ * Bare "Complete" matches, whereas "S02 Complete" is rejected when searching for season 1.
+ */
+internal fun packCoversSeason(name: String, season: Int): Boolean {
+    val ranges = SEASON_RANGE.findAll(name).map { it.groupValues[1].toInt()..it.groupValues[2].toInt() }.toList()
+    if (ranges.any { season in it }) return true
+    val seasons = SEASON.findAll(name).map { it.groupValues[1].toInt() }.toList()
+    return if (seasons.isEmpty()) name.contains("complete", ignoreCase = true) else season in seasons
+}

@@ -34,9 +34,22 @@ class NewEpisodesTest {
         assertTrue(NewEpisodes.candidateIds(progress, listed, HomeFilter.MOVIES).isEmpty())
         assertTrue(NewEpisodes.candidateIds(progress, listed, HomeFilter.DOCUMENTARIES).isEmpty())
         assertEquals(
-            listOf("10", "20"),
+            listOf("10", "30"),
             NewEpisodes.candidateIds(progress, listed, HomeFilter.ALL, maxItems = 2),
         )
+    }
+
+    @Test
+    fun `followed and listed shows keep reserved slots when history exceeds limit`() {
+        val progress = (1..5).associate { i ->
+            WatchProgress.episodeKey("$i", 1, 1) to progress(updatedAt = 1000L - i)
+        }
+        val listed = listOf(MyListEntry(MediaType.TV, "99", addedAt = 10))
+        val followed = setOf("88")
+
+        val result = NewEpisodes.candidateIds(progress, listed, HomeFilter.ALL, followedShowIds = followed, maxItems = 3)
+
+        assertEquals(listOf("1", "88", "99"), result)
     }
 
     @Test

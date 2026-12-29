@@ -546,6 +546,18 @@ internal class SubtitleCoordinator(
         val candidate = bestSubtitleTrack(tracks) { language -> subtitlePreference.matches(language) }
 
         subtitleDefaultHandled = true
+        // Forced tracks only cover signs and brief foreign lines; keep them while searching for full external subtitles.
+        val onlyForced = candidate != null &&
+            isForced(candidate.first.getTrackFormat(candidate.second)) &&
+            audioLanguage(tracks)?.let { !subtitlePreference.matches(it) } == true
+        if (candidate != null && onlyForced) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(TrackSelectionOverride(candidate.first.mediaTrackGroup, candidate.second))
+                .build()
+            search(subtitlePreference.code ?: return, automatic = true)
+            return
+        }
         if (candidate != null) {
             val (group, index) = candidate
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -592,6 +604,11 @@ internal class SubtitleCoordinator(
             (if (isForced(format)) 2 else 0) +
                 (if (format.sampleMimeType == androidx.media3.common.MimeTypes.APPLICATION_PGS) 1 else 0)
         }
+
+    private fun audioLanguage(tracks: Tracks): String? = tracks.groups
+        .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+        ?.let { group -> (0 until group.length).firstOrNull { group.isTrackSelected(it) }?.let { group.getTrackFormat(it).language } }
+        ?.takeIf { it.isNotBlank() && it != "und" && it != "mul" }
 
     private fun isForced(f: Format): Boolean {
         val label = f.label.orEmpty().lowercase()

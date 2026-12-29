@@ -81,6 +81,44 @@ class WatchProgressRepositoryImplTest {
         assertNull(stored?.sourceId)
     }
 
+    @Test
+    fun `rewatching a finished entry preserves watched status and clear restores watched`() {
+        val repository = WatchProgressRepositoryImpl(context, profiles)
+        repository.save(KEY, 120_000, 120_000)
+        assertEquals(true, repository.get(KEY)?.isWatched)
+
+        repository.save(KEY, 45_000, 120_000)
+        val midRewatch = repository.get(KEY)
+        assertEquals(true, midRewatch?.isWatched)
+        assertEquals(true, midRewatch?.isResumable)
+        assertEquals(true, midRewatch?.finishedBefore)
+
+        val reloaded = WatchProgressRepositoryImpl(context, profiles)
+        assertEquals(true, reloaded.get(KEY)?.isWatched)
+        assertEquals(true, reloaded.get(KEY)?.isResumable)
+        assertEquals(45_000L, reloaded.get(KEY)?.positionMs)
+
+        reloaded.clear(KEY)
+        val restored = reloaded.get(KEY)
+        assertEquals(true, restored?.isWatched)
+        assertEquals(false, restored?.isResumable)
+        assertEquals(false, restored?.finishedBefore)
+        assertEquals(120_000L, restored?.positionMs)
+    }
+
+    @Test
+    fun `remote progress import preserves local watched status`() {
+        val repository = WatchProgressRepositoryImpl(context, profiles)
+        repository.save(KEY, 120_000, 120_000)
+
+        repository.importRemote(mapOf(KEY to WatchProgress(40_000, 120_000, updatedAt = 2)))
+
+        val entry = repository.get(KEY)
+        assertEquals(true, entry?.isWatched)
+        assertEquals(true, entry?.isResumable)
+        assertEquals(40_000L, entry?.positionMs)
+    }
+
     private companion object {
         const val KEY = "movie:42"
     }

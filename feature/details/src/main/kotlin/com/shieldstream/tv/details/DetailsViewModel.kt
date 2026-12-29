@@ -8,6 +8,7 @@ import com.shieldstream.tv.domain.AgeRatings
 import com.shieldstream.tv.domain.CatalogRepository
 import com.shieldstream.tv.domain.EpisodeTrackingRepository
 import com.shieldstream.tv.domain.ITHIL_ALLDEBRID
+import com.shieldstream.tv.domain.NewEpisodes
 import com.shieldstream.tv.domain.PrioritizeSourcesUseCase
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.domain.RealDebridRepository
@@ -106,6 +107,8 @@ sealed interface DetailsUiState {
         val ratings: TraktRatingsState = TraktRatingsState.Idle,
         /** The title is above the Kids profile's age limit, or unrated under a limit. Set once details load. */
         val ageBlocked: Boolean = false,
+        /** Showing initial catalog-item preview while full TMDB details load in the background. */
+        val preview: Boolean = false,
     ) : DetailsUiState {
         val isSeries: Boolean get() = details.item.type == MediaType.TV
 
@@ -208,6 +211,8 @@ class DetailsViewModel @Inject constructor(
         if (updated.progressOf(current)?.isWatched != true) return updated
         val episodes = (updated.episodes as? EpisodesState.Ready)?.episodes ?: return updated
         val next = episodes.getOrNull(episodes.indexOf(current) + 1) ?: return updated
+        val today = NewEpisodes.dateWindow(System.currentTimeMillis()).second
+        if (isUnaired(next.airDate, today)) return updated
         return updated.copy(selectedEpisode = next, sources = SourcesState.Idle)
     }
 
@@ -357,6 +362,15 @@ class DetailsViewModel @Inject constructor(
                 CatalogDetails(item),
                 progress = watchProgress.progress.value,
             )
+        } else if (ageLimit == null) {
+            // Adult profiles render immediately from the catalog item; kids profiles wait for age rating.
+            _uiState.value = DetailsUiState.Content(
+                details = CatalogDetails(item),
+                progress = watchProgress.progress.value,
+                inMyList = myList.contains(item.type, item.id),
+                following = item.type == MediaType.TV && tracking.isFollowing(item.id),
+                preview = true,
+            )
         }
         viewModelScope.launch {
             if (prefetchAutoplay) {
@@ -372,7 +386,7 @@ class DetailsViewModel @Inject constructor(
                     loadSources(episode = null)
                 }
             }
-            val details = runCatching { catalogRepository.getDetails(item) }.getOrElse { CatalogDetails(item) }
+            val details = runCatching { catalogRepository.getDetails(item) }.getOrElse { content()?.details ?: CatalogDetails(item) }
             trace("details_ready")
             val spanishFirst = settings.spanishFirst.first()
             val spanishOnly = settings.spanishOnlySources.first()
@@ -381,10 +395,12 @@ class DetailsViewModel @Inject constructor(
             val sourceExclusions = settings.sourceExclusions.first()
             val brokenSources = settings.brokenSourceIds.first()
             val ageBlocked = !AgeRatings.allows(ageLimit, details.minimumAge)
-            if (request.playImmediately) {
+            val pressedPlay = content()?.let { it.preview && it.pendingPlay } == true
+            if (content() != null) {
                 updateContent {
                     it.copy(
                         details = details,
+                        preview = false,
                         progress = watchProgress.progress.value,
                         inMyList = myList.contains(details.item.type, details.item.id),
                         spanishFirst = spanishFirst,
@@ -424,7 +440,7 @@ class DetailsViewModel @Inject constructor(
                 }
                 return@launch
             }
-            val playImmediately = request.playImmediately
+            val playImmediately = request.playImmediately || pressedPlay
             if (details.item.type == MediaType.TV) {
                 val requested = request.target?.let { it.season to it.number }
                 val (season, episode) = requested
@@ -525,6 +541,10 @@ class DetailsViewModel @Inject constructor(
     fun play(fromStart: Boolean = false) {
         val c = content() ?: return
         pendingFromStart = fromStart
+        if (c.preview && !detailsLoaded) {
+            updateContent { it.copy(pendingPlay = true) }
+            return
+        }
         if (c.isSeries) {
             val ep = c.selectedEpisode ?: return
             playEpisode(ep, fromStart)
@@ -638,10 +658,22 @@ class DetailsViewModel @Inject constructor(
         val eps = (c.episodes as? EpisodesState.Ready)?.episodes.orEmpty()
         val index = eps.indexOfFirst { it.season == episode.season && it.number == episode.number }
         val show = c.details.item.id
-        eps.getOrNull(index + 1)?.takeIf { index >= 0 }?.let { return NextEpisode(show, it.season, it.number, "${texts.episodeCode(it)} · ${it.title}") }
-        val nextSeason = c.details.seasons.map { it.number }.filter { it > episode.season }.minOrNull() ?: return null
+        val today = NewEpisodes.dateWindow(System.currentTimeMillis()).second
+        eps.getOrNull(index + 1)?.takeIf { index >= 0 }?.let {
+            if (isUnaired(it.airDate, today)) return null
+            return NextEpisode(show, it.season, it.number, "${texts.episodeCode(it)} · ${it.title}")
+        }
+        val nextSeasonObj = c.details.seasons.filter { it.number > episode.season }.minByOrNull { it.number } ?: return null
+        val nextSeason = nextSeasonObj.number
+        if (isUnaired(nextSeasonObj.airDate, today)) return null
+        c.details.nextEpisode?.let {
+            if (it.season == nextSeason && it.number <= 1 && isUnaired(it.airDate, today)) return null
+        }
         return NextEpisode(show, nextSeason, 1, texts.get(StringsR.string.details_next_episode_label, nextSeason))
     }
+
+    private fun isUnaired(airDate: String?, today: String): Boolean =
+        airDate != null && ISO_DATE.matches(airDate) && airDate > today
 
     fun onScreenHidden() {
         if (content()?.pendingPlay == true) updateContent { it.copy(pendingPlay = false) }
@@ -852,6 +884,7 @@ class DetailsViewModel @Inject constructor(
     private companion object {
         const val STARTUP_TRACE_TAG = "StartupTrace"
         const val MIN_CACHED_TO_START = 3
+        val ISO_DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
     }
 }
 

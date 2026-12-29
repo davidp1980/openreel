@@ -18,6 +18,7 @@ import com.shieldstream.tv.domain.ResolveState
 import com.shieldstream.tv.domain.ResolveStreamUseCase
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.NextEpisode
+import com.shieldstream.tv.domain.ScrobbleAction
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.SkipSegmentsRepository
 import com.shieldstream.tv.domain.SubtitleRepository
@@ -434,9 +435,11 @@ class PlayerViewModelTest {
             )
         }
         val watchProgress = mockk<WatchProgressRepository>(relaxed = true)
+        val trakt = mockk<TraktRepository>(relaxed = true)
         return Fixture(
             settings = settings,
             watchProgress = watchProgress,
+            trakt = trakt,
             holder = holder,
             bitrateMeters = bitrateMeters,
             audioProcessors = audioProcessors,
@@ -449,7 +452,7 @@ class PlayerViewModelTest {
                 holder = holder,
                 watchProgress = watchProgress,
                 subtitles = mockk<SubtitleRepository>(relaxed = true),
-                trakt = mockk<TraktRepository>(relaxed = true),
+                trakt = trakt,
                 skipSegmentsRepository = mockk<SkipSegmentsRepository>(relaxed = true),
                 liveDrmProvider = LiveDrmLicenseProvider { null },
                 trackMemory = trackMemory,
@@ -604,6 +607,109 @@ class PlayerViewModelTest {
         viewModel.onStop()
     }
 
+    @Test
+    fun `onStop sends Trakt STOP when stopped during credits`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val fixture = fixture(
+            players = players,
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+        )
+        val viewModel = fixture.viewModel
+        viewModel.start()
+        yield()
+        every { players.player(0).duration } returns 1_000_000L
+        every { players.player(0).currentPosition } returns 950_000L
+
+        viewModel.onStop()
+
+        verify { fixture.trakt.scrobble("movie:1", 0.95f, ScrobbleAction.STOP) }
+    }
+
+    @Test
+    fun `onStop sends Trakt PAUSE before credits threshold`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val fixture = fixture(
+            players = players,
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+        )
+        val viewModel = fixture.viewModel
+        viewModel.start()
+        yield()
+        every { players.player(0).duration } returns 1_000_000L
+        every { players.player(0).currentPosition } returns 500_000L
+
+        viewModel.onStop()
+
+        verify { fixture.trakt.scrobble("movie:1", 0.5f, ScrobbleAction.PAUSE) }
+    }
+
+    @Test
+    fun `error slate on last source does not save progress or scrobble on STATE_ENDED`() = runBlocking {
+        val players = FakePlayers(Tracks.EMPTY)
+        val resolve = mockk<ResolveStreamUseCase>()
+        val slateSource = StreamSource(
+            id = "slate",
+            title = "Movie.2020.2160p",
+            infoHash = "1".repeat(40),
+            fileIdx = null,
+            magnet = "",
+            quality = Quality.UHD_2160,
+            hdrType = HdrType.SDR,
+            sizeBytes = 4_000_000_000L,
+            seeders = 10,
+            resolveUrl = "https://resolve.test/slate",
+        )
+        every { resolve.invoke(any()) } returns flowOf(ResolveState.Ready("https://example.test/slate.mp4"))
+        val fixture = fixture(
+            players = players,
+            bufferSecondsFlow = flowOf(40),
+            subtitlePreference = SubtitlePreference.OFF,
+        )
+        fixture.holder.playQueue(
+            sources = listOf(slateSource),
+            label = "Movie",
+            progressKey = "movie:1",
+            media = PlaybackMedia(MediaType.MOVIE, "tt1", "Movie", "Movie", 2020),
+        )
+        val vm = PlayerViewModel(
+            media3Factory = mockk<Media3Factory>(relaxed = true) {
+                every { createPlayer(any(), any(), any(), any()) } answers { players.create() }
+            },
+            playbackPolicies = mockk<PlaybackPolicyProvider> {
+                every { resolve(any(), any(), any()) } returns PlaybackPolicy(15, 40, 2_500, 3_000, 16 * 1024 * 1024, 0, false)
+                every { automatic() } returns PlaybackPolicy(15, 40, 2_500, 3_000, 16 * 1024 * 1024, 0, false)
+            },
+            resolveStreamUseCase = resolve,
+            settings = fixture.settings,
+            profiles = mockk<ProfileRepository> {
+                every { active } returns MutableStateFlow(Profile("test", "Test", 0, subtitlePreference = SubtitlePreference.OFF))
+            },
+            holder = fixture.holder,
+            watchProgress = fixture.watchProgress,
+            subtitles = mockk<SubtitleRepository>(relaxed = true),
+            trakt = fixture.trakt,
+            skipSegmentsRepository = mockk<SkipSegmentsRepository>(relaxed = true),
+            liveDrmProvider = LiveDrmLicenseProvider { null },
+            trackMemory = mockk<TrackMemoryRepository>(relaxed = true),
+            texts = mockk<Texts>(relaxed = true),
+            catalogCache = mockk<CatalogCacheRefresher>(relaxed = true),
+        )
+        vm.start()
+        yield()
+        every { players.player(0).duration } returns 10_000L
+        every { players.player(0).currentPosition } returns 10_000L
+
+        players.listener(0).onPlaybackStateChanged(Player.STATE_READY)
+        players.listener(0).onPlaybackStateChanged(Player.STATE_ENDED)
+        vm.onStop()
+
+        assertTrue(vm.uiState.value is PlayerUiState.Error)
+        verify(exactly = 0) { fixture.watchProgress.save(any(), any(), any(), any()) }
+        verify(exactly = 0) { fixture.trakt.scrobble(any(), any(), any()) }
+    }
+
     private fun audioTracks(format: Format, selected: Boolean): Tracks {
         val group = Tracks.Group(
             TrackGroup("audio", format),
@@ -633,6 +739,7 @@ class PlayerViewModelTest {
         val viewModel: PlayerViewModel,
         val settings: SettingsRepository,
         val watchProgress: WatchProgressRepository,
+        val trakt: TraktRepository,
         val holder: SelectedContentHolder,
         val bitrateMeters: List<VideoBitrateMeter?>,
         val audioProcessors: List<AudioEnhancementProcessor?>,
