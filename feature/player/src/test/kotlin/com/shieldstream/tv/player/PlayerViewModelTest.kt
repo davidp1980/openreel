@@ -373,6 +373,7 @@ class PlayerViewModelTest {
         trackMemory: TrackMemoryRepository = mockk(relaxed = true),
         sourceFileName: String? = null,
         initialAudioEnhancement: AudioEnhancementMode = AudioEnhancementMode.OFF,
+        streamSource: StreamSource? = null,
     ): Fixture {
         val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
         val bitrateMeters = mutableListOf<VideoBitrateMeter?>()
@@ -426,7 +427,7 @@ class PlayerViewModelTest {
         val holder = SelectedContentHolder().apply {
             selectItem(item)
             playQueue(
-                sources = listOf(source(sourceFileName)),
+                sources = listOf(streamSource ?: source(sourceFileName)),
                 label = "Movie",
                 progressKey = "movie:1",
                 media = PlaybackMedia(MediaType.MOVIE, "tt1", "Movie", "Movie", 2020),
@@ -648,7 +649,6 @@ class PlayerViewModelTest {
     @Test
     fun `error slate on last source does not save progress or scrobble on STATE_ENDED`() = runBlocking {
         val players = FakePlayers(Tracks.EMPTY)
-        val resolve = mockk<ResolveStreamUseCase>()
         val slateSource = StreamSource(
             id = "slate",
             title = "Movie.2020.2160p",
@@ -662,42 +662,14 @@ class PlayerViewModelTest {
             isCached = true,
             resolveUrl = "https://resolve.test/slate",
         )
-        every { resolve.invoke(any()) } returns flowOf(ResolveState.Ready("https://example.test/slate.mp4"))
         val fixture = fixture(
             players = players,
             bufferSecondsFlow = flowOf(40),
             subtitlePreference = SubtitlePreference.OFF,
+            resolveState = ResolveState.Ready("https://example.test/slate.mp4"),
+            streamSource = slateSource,
         )
-        fixture.holder.playQueue(
-            sources = listOf(slateSource),
-            label = "Movie",
-            progressKey = "movie:1",
-            media = PlaybackMedia(MediaType.MOVIE, "tt1", "Movie", "Movie", 2020),
-        )
-        val policy = PlaybackPolicy.automatic(512L * 1024 * 1024)
-        val vm = PlayerViewModel(
-            media3Factory = mockk<Media3Factory>(relaxed = true) {
-                every { createPlayer(any(), any(), any(), any()) } answers { players.create() }
-            },
-            playbackPolicies = mockk<PlaybackPolicyProvider> {
-                every { resolve(any(), any(), any()) } returns policy
-                every { automatic() } returns policy
-            },
-            resolveStreamUseCase = resolve,
-            settings = fixture.settings,
-            profiles = mockk<ProfileRepository> {
-                every { active } returns MutableStateFlow(Profile("test", "Test", 0, subtitlePreference = SubtitlePreference.OFF))
-            },
-            holder = fixture.holder,
-            watchProgress = fixture.watchProgress,
-            subtitles = mockk<SubtitleRepository>(relaxed = true),
-            trakt = fixture.trakt,
-            skipSegmentsRepository = mockk<SkipSegmentsRepository>(relaxed = true),
-            liveDrmProvider = LiveDrmLicenseProvider { null },
-            trackMemory = mockk<TrackMemoryRepository>(relaxed = true),
-            texts = mockk<Texts>(relaxed = true),
-            catalogCache = mockk<CatalogCacheRefresher>(relaxed = true),
-        )
+        val vm = fixture.viewModel
         vm.start()
         yield()
         every { players.player(0).duration } returns 10_000L

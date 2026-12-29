@@ -1345,7 +1345,7 @@ private const val ITEM_REFRESH_MS = 24 * 60 * 60 * 1000L
 private const val MAX_ITEM_REFRESH = 200
 
 private val SEASON_RANGE = Regex(
-    "(?<![a-z0-9])(?:s|seasons?[ ._-]*|temporadas?[ ._-]*)0*(\\d{1,2})[ ._]*(?:-|to|a)[ ._]*(?:s|season[ ._-]*)?0*(\\d{1,2})(?!\\d|\\.\\d|[ ._-]?bit)",
+    "(?<![a-z0-9])(?:s|seasons?[ ._-]*|temporadas?[ ._-]*)0*(\\d{1,2})[ ._]*(?:-|to|a)[ ._]*(?:s|season[ ._-]*)?0*(\\d{1,2})(?!\\d|\\.\\d(?!\\d{2,3}p)|[ ._-]?bit)",
     RegexOption.IGNORE_CASE,
 )
 private val SEASON = Regex("(?<![a-z0-9])(?:s|season[ ._-]*|temporada[ ._-]*)0*(\\d{1,2})(?!\\d|[ ._-]?e\\d)", RegexOption.IGNORE_CASE)
