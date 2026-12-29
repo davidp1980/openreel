@@ -36,7 +36,7 @@ class SubtitleRepositoryImplTest {
     fun `search throws IOException when a provider fails and no subtitles were returned`() = runTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         val texts = mockk<Texts>(relaxed = true) {
-            every { get(any()) } returns "Not responding right now"
+            every { this@mockk.get(any(), *anyVararg()) } returns "Not responding right now"
         }
         val http = SubtitleHttp(OkHttpClient(), texts)
         val failingProvider = mockk<OpenSubtitlesComProvider> {

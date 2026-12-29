@@ -889,7 +889,7 @@ class DetailsViewModelTest {
         val progress = MutableStateFlow<Map<String, WatchProgress>>(emptyMap())
         val watchProgress = mockk<WatchProgressRepository>(relaxed = true) {
             every { this@mockk.progress } returns progress
-            every { get(any()) } returns null
+            every { this@mockk.get(any()) } returns null
         }
         val holder = SelectedContentHolder().apply { selectItem(item) }
         val viewModel = viewModel(catalog, holder, watchProgress = watchProgress)
